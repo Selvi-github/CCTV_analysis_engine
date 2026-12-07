@@ -1,0 +1,261 @@
+[
+  {
+    "event_id": "evt_c6b6d98d9ba0",
+    "camera_id": "camera_01",
+    "event_type": "LINE_CROSSING",
+    "track_id": 7,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.499773",
+    "zone_or_line": "walkway_line",
+    "confidence": 0.7617,
+    "bbox": [
+      368,
+      166,
+      397,
+      236
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_c6b6d98d9ba0.jpg",
+    "clip_path": null,
+    "metadata": {
+      "direction": "IN",
+      "in_count": 2,
+      "out_count": 1
+    }
+  },
+  {
+    "event_id": "evt_e3848a9c1dad",
+    "camera_id": "camera_01",
+    "event_type": "LINE_CROSSING",
+    "track_id": 2,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.436566",
+    "zone_or_line": "walkway_line",
+    "confidence": 0.8641,
+    "bbox": [
+      365,
+      264,
+      406,
+      368
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_e3848a9c1dad.jpg",
+    "clip_path": null,
+    "metadata": {
+      "direction": "IN",
+      "in_count": 1,
+      "out_count": 1
+    }
+  },
+  {
+    "event_id": "evt_9c3ad2c2f66e",
+    "camera_id": "camera_01",
+    "event_type": "LINE_CROSSING",
+    "track_id": 10,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.358433",
+    "zone_or_line": "walkway_line",
+    "confidence": 0.7517,
+    "bbox": [
+      363,
+      195,
+      390,
+      270
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_9c3ad2c2f66e.jpg",
+    "clip_path": null,
+    "metadata": {
+      "direction": "OUT",
+      "in_count": 0,
+      "out_count": 1
+    }
+  },
+  {
+    "event_id": "evt_d2687f6e2eb0",
+    "camera_id": "camera_01",
+    "event_type": "ZONE_INTRUSION",
+    "track_id": 10,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.330279",
+    "zone_or_line": "restricted_zone",
+    "confidence": 0.822,
+    "bbox": [
+      387,
+      192,
+      413,
+      267
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_d2687f6e2eb0.jpg",
+    "clip_path": "outputs/clips/camera_01/evt_d2687f6e2eb0.mp4",
+    "metadata": {
+      "polygon": [
+        [
+          200,
+          180
+        ],
+        [
+          550,
+          180
+        ],
+        [
+          550,
+          480
+        ],
+        [
+          200,
+          480
+        ]
+      ]
+    }
+  },
+  {
+    "event_id": "evt_23523e8adb18",
+    "camera_id": "camera_01",
+    "event_type": "ZONE_INTRUSION",
+    "track_id": 9,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.269290",
+    "zone_or_line": "restricted_zone",
+    "confidence": 0.6509,
+    "bbox": [
+      261,
+      187,
+      284,
+      256
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_23523e8adb18.jpg",
+    "clip_path": "outputs/clips/camera_01/evt_23523e8adb18.mp4",
+    "metadata": {
+      "polygon": [
+        [
+          200,
+          180
+        ],
+        [
+          550,
+          180
+        ],
+        [
+          550,
+          480
+        ],
+        [
+          200,
+          480
+        ]
+      ]
+    }
+  },
+  {
+    "event_id": "evt_e0f5a59973a7",
+    "camera_id": "camera_01",
+    "event_type": "ZONE_INTRUSION",
+    "track_id": 8,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.269290",
+    "zone_or_line": "restricted_zone",
+    "confidence": 0.7828,
+    "bbox": [
+      487,
+      230,
+      523,
+      324
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_e0f5a59973a7.jpg",
+    "clip_path": "outputs/clips/camera_01/evt_e0f5a59973a7.mp4",
+    "metadata": {
+      "polygon": [
+        [
+          200,
+          180
+        ],
+        [
+          550,
+          180
+        ],
+        [
+          550,
+          480
+        ],
+        [
+          200,
+          480
+        ]
+      ]
+    }
+  },
+  {
+    "event_id": "evt_0da1b9cca20c",
+    "camera_id": "camera_01",
+    "event_type": "ZONE_INTRUSION",
+    "track_id": 7,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.269290",
+    "zone_or_line": "restricted_zone",
+    "confidence": 0.7574,
+    "bbox": [
+      279,
+      174,
+      307,
+      252
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_0da1b9cca20c.jpg",
+    "clip_path": "outputs/clips/camera_01/evt_0da1b9cca20c.mp4",
+    "metadata": {
+      "polygon": [
+        [
+          200,
+          180
+        ],
+        [
+          550,
+          180
+        ],
+        [
+          550,
+          480
+        ],
+        [
+          200,
+          480
+        ]
+      ]
+    }
+  },
+  {
+    "event_id": "evt_5dc49734aac4",
+    "camera_id": "camera_01",
+    "event_type": "ZONE_INTRUSION",
+    "track_id": 2,
+    "object_class": "person",
+    "timestamp": "2026-12-07T14:13:36.250939",
+    "zone_or_line": "restricted_zone",
+    "confidence": 0.8389,
+    "bbox": [
+      262,
+      237,
+      292,
+      331
+    ],
+    "snapshot_path": "outputs/snapshots/camera_01/evt_5dc49734aac4.jpg",
+    "clip_path": "outputs/clips/camera_01/evt_5dc49734aac4.mp4",
+    "metadata": {
+      "polygon": [
+        [
+          200,
+          180
+        ],
+        [
+          550,
+          180
+        ],
+        [
+          550,
+          480
+        ],
+        [
+          200,
+          480
+        ]
+      ]
+    }
+  }
+]

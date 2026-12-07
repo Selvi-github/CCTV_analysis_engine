@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CCTV Analytics Engine — Monitoring Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    h1 { font-size: 1.4rem; font-weight: 600; }
+    h2 { font-size: 1.1rem; margin: 22px 0 12px; color: var(--accent); }
+    .controls { display: flex; gap: 10px; align-items: center; }
+    button, select, input {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.875rem;
+    }
+    button { cursor: pointer; background: #0284c7; border-color: #0284c7; font-weight: 500; }
+    button:hover { background: #0369a1; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+    .cam-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .cam-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .cam-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(34,197,94,0.18); color: var(--green); }
+    .badge-warn { background: rgba(245,158,11,0.18); color: var(--amber); }
+    .badge-err { background: rgba(239,68,68,0.18); color: var(--red); }
+    .cam-stream {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #020617;
+      display: block;
+      object-fit: contain;
+    }
+    .cam-meta {
+      padding: 8px 14px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 0.85rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th { background: #0f172a; color: var(--muted); font-weight: 600; }
+    .thumb {
+      width: 96px;
+      height: 54px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .empty { color: var(--muted); padding: 20px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CCTV Analytics Engine</h1>
+      <div style="font-size:0.8rem;color:var(--muted);">Real-time Detection, ByteTrack &amp; Rule Monitoring</div>
+    </div>
+    <div class="controls">
+      <button onclick="refreshAll()">Refresh Now</button>
+      <a href="/events/export" download="events.json"><button type="button">Export JSON</button></a>
+      <a href="/docs" target="_blank"><button type="button" style="background:#334155;border-color:#475569;">API Docs</button></a>
+    </div>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total Cameras</div><div class="kpi-value" id="kpi-total-cam">0</div></div>
+    <div class="kpi"><div class="kpi-label">Active Cameras</div><div class="kpi-value" style="color:var(--green)" id="kpi-active-cam">0</div></div>
+    <div class="kpi"><div class="kpi-label">Disconnected</div><div class="kpi-value" style="color:var(--red)" id="kpi-disc-cam">0</div></div>
+    <div class="kpi"><div class="kpi-label">Total Events</div><div class="kpi-value" id="kpi-total-evt">0</div></div>
+    <div class="kpi"><div class="kpi-label">Intrusions</div><div class="kpi-value" style="color:var(--red)" id="kpi-intrusion">0</div></div>
+    <div class="kpi"><div class="kpi-label">Line Crossings</div><div class="kpi-value" style="color:var(--accent)" id="kpi-line">0</div></div>
+    <div class="kpi"><div class="kpi-label">Loitering Alerts</div><div class="kpi-value" style="color:var(--amber)" id="kpi-loiter">0</div></div>
+  </section>
+
+  <h2>Camera Monitoring</h2>
+  <section class="cam-grid" id="camera-grid">
+    <div class="empty">Loading cameras...</div>
+  </section>
+
+  <h2>Event Log</h2>
+  <div class="filters">
+    <select id="filter-camera" onchange="loadEvents()">
+      <option value="">All Cameras</option>
+    </select>
+    <select id="filter-type" onchange="loadEvents()">
+      <option value="">All Event Types</option>
+      <option value="ZONE_INTRUSION">ZONE_INTRUSION</option>
+      <option value="LINE_CROSSING">LINE_CROSSING</option>
+      <option value="LOITERING">LOITERING</option>
+    </select>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Event ID</th>
+        <th>Type</th>
+        <th>Camera</th>
+        <th>Track</th>
+        <th>Class</th>
+        <th>Confidence</th>
+        <th>Zone / Line</th>
+        <th>Timestamp</th>
+        <th>Snapshot</th>
+        <th>Clip</th>
+      </tr>
+    </thead>
+    <tbody id="events-body">
+      <tr><td colspan="10" class="empty">Loading events...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    function statusBadge(status) {
+      if (status === "connected" || status === "completed") return `<span class="badge badge-ok">${status}</span>`;
+      if (status === "reconnecting" || status === "connecting" || status === "initializing") return `<span class="badge badge-warn">${status}</span>`;
+      return `<span class="badge badge-err">${status}</span>`;
+    }
+
+    async function loadHealth() {
+      const res = await fetch("/health");
+      const data = await res.json();
+      document.getElementById("kpi-total-cam").textContent = data.total_cameras;
+      document.getElementById("kpi-active-cam").textContent = data.active_cameras;
+      document.getElementById("kpi-disc-cam").textContent = data.disconnected_cameras;
+
+      const grid = document.getElementById("camera-grid");
+      const camSelect = document.getElementById("filter-camera");
+      const prevSelected = camSelect.value;
+
+      if (!data.cameras.length) {
+        grid.innerHTML = `<div class="empty">No cameras configured. Use POST /cameras or configs/cameras.yaml.</div>`;
+        return;
+      }
+
+      camSelect.innerHTML = `<option value="">All Cameras</option>` +
+        data.cameras.map(c => `<option value="${c.camera_id}">${c.camera_id}</option>`).join("");
+      camSelect.value = prevSelected;
+
+      grid.innerHTML = data.cameras.map(c => `
+        <div class="cam-card">
+          <div class="cam-header">
+            <strong>${c.camera_id}</strong>
+            ${statusBadge(c.status)}
+          </div>
+          <img class="cam-stream" src="/cameras/${c.camera_id}/stream" alt="Stream ${c.camera_id}" />
+          <div class="cam-meta">
+            <span>FPS: <strong>${c.fps.toFixed(1)}</strong></span>
+            <span>Frames: ${c.frames_processed}</span>
+            <span>${c.error_message ? "Err: " + c.error_message : c.source_type.toUpperCase()}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function loadStats() {
+      const res = await fetch("/events/stats");
+      const stats = await res.json();
+      document.getElementById("kpi-total-evt").textContent = stats.total;
+      document.getElementById("kpi-intrusion").textContent = stats.ZONE_INTRUSION;
+      document.getElementById("kpi-line").textContent = stats.LINE_CROSSING;
+      document.getElementById("kpi-loiter").textContent = stats.LOITERING;
+    }
+
+    async function loadEvents() {
+      const cam = document.getElementById("filter-camera").value;
+      const typ = document.getElementById("filter-type").value;
+      const params = new URLSearchParams({ limit: "50" });
+      if (cam) params.set("camera_id", cam);
+      if (typ) params.set("event_type", typ);
+
+      const res = await fetch("/events?" + params.toString());
+      const data = await res.json();
+      const tbody = document.getElementById("events-body");
+
+      if (!data.events.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="empty">No events recorded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.events.map(e => {
+        const snapUrl = e.snapshot_path ? "/" + e.snapshot_path.replace(/^\/+/, "") : "";
+        const clipUrl = e.clip_path ? "/" + e.clip_path.replace(/^\/+/, "") : "";
+        return `
+          <tr>
+            <td><code>${e.event_id}</code></td>
+            <td><strong>${e.event_type}</strong></td>
+            <td>${e.camera_id}</td>
+            <td>#${e.track_id}</td>
+            <td>${e.object_class}</td>
+            <td>${(e.confidence * 100).toFixed(1)}%</td>
+            <td>${e.zone_or_line}</td>
+            <td>${new Date(e.timestamp).toLocaleString()}</td>
+            <td>${snapUrl ? `<a href="${snapUrl}" target="_blank"><img class="thumb" src="${snapUrl}" alt="snapshot" /></a>` : "-"}</td>
+            <td>${clipUrl ? `<a href="${clipUrl}" target="_blank">Play Clip</a>` : "-"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadHealth(), loadStats(), loadEvents()]);
+    }
+
+    refreshAll();
+    setInterval(() => { loadStats(); loadEvents(); }, 4000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+services:
+  cctv-analytics:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cctv-analytics-engine
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      - DEVICE=cpu
+      - DATABASE_URL=sqlite:///./outputs/cctv_analytics.db
+    volumes:
+      - ./configs:/app/configs:ro
+      - ./videos:/app/videos:ro
+      - ./outputs:/app/outputs
+    restart: unless-stopped
+
+  # Optional RTSP simulation server (enable with: docker compose --profile rtsp up --build)
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: cctv-mediamtx
+    profiles: ["rtsp"]
+    ports:
+      - "8554:8554"
+    restart: unless-stopped

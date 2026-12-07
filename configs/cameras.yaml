@@ -1,0 +1,43 @@
+cameras:
+  - camera_id: camera_01
+    name: Courtyard Walkway CCTV
+    enabled: true
+    source:
+      type: file
+      uri: videos/sample_cctv.avi
+      loop_file: false
+    confidence_threshold: 0.35
+    frame_skip: 1
+    rules:
+      zone_intrusion:
+        enabled: true
+        name: restricted_zone
+        polygon:
+          - [200, 180]
+          - [550, 180]
+          - [550, 480]
+          - [200, 480]
+        min_confidence: 0.35
+        target_classes: ["person"]
+        cooldown_seconds: 10.0
+
+      line_crossing:
+        enabled: true
+        name: walkway_line
+        start_point: [380, 100]
+        end_point: [380, 520]
+        min_confidence: 0.35
+        target_classes: ["person", "car", "truck", "motorcycle", "bicycle"]
+        cooldown_seconds: 2.0
+
+      loitering:
+        enabled: true
+        name: courtyard_loiter_zone
+        polygon:
+          - [200, 180]
+          - [550, 180]
+          - [550, 480]
+          - [200, 480]
+        duration_seconds: 5.0
+        min_confidence: 0.35
+        target_classes: ["person"]
