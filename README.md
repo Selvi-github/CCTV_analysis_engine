@@ -274,6 +274,7 @@ Measured on local hardware using `videos/sample_cctv.avi` (101 frames processed 
 | Concurrent Streams | 1 |
 | Video Resolution | 768 x 576 (10.0 FPS source) |
 | Processing FPS | 2.78 FPS |
+| End-to-End Latency (capture → SQLite) | 3,771.9 ms avg (3,495.0–4,112.1 ms across 11 events; includes bounded-queue wait at 10 FPS source vs 2.78 FPS CPU inference) |
 | CPU Usage (avg process) | 299.0% (across 8 logical threads) |
 | Peak Process Memory (RSS) | 532.3 MB |
 | Events Generated (101 frames) | 22 total (18 `ZONE_INTRUSION`, 3 `LINE_CROSSING`, 1 `LOITERING`) |
@@ -294,3 +295,13 @@ Measured on local hardware using `videos/sample_cctv.avi` (101 frames processed 
   - **Source URL:** `https://raw.githubusercontent.com/opencv/opencv/master/samples/data/vtest.avi`
   - **License:** Apache 2.0 / OpenCV sample data license.
 - **Written System Design Answers (Q1–Q5):** See [docs/system_design_answers.md](docs/system_design_answers.md).
+
+---
+
+## 14. Credits & Third-Party Libraries
+
+- **Ultralytics YOLOv8** (`ultralytics`) & **ByteTrack** (`ultralytics.trackers.byte_tracker`, `lap`) for object detection and multi-object tracking.
+- **OpenCV** (`opencv-python-headless`) for video decoding, geometry tests, and frame annotation.
+- **FastAPI**, **Uvicorn**, **Pydantic**, and **SQLAlchemy** for the REST API, validation, and SQLite persistence.
+- **FFmpeg** (`imageio-ffmpeg`) for H.264 MP4 intrusion clip encoding, and **MediaMTX** for optional RTSP stream simulation.
+- **OpenCV `vtest.avi`** sample CCTV pedestrian sequence.
