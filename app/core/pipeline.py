@@ -147,20 +147,32 @@ class CameraWorker:
 
                 processed_count += 1
                 fps_window_frames += 1
+                h_px, w_px = packet.frame.shape[:2]
+                res_str = f"{w_px}x{h_px}"
+                lc = self.rules_engine.line_crossing
+                in_cnt = lc.in_count if lc is not None else 0
+                out_cnt = lc.out_count if lc is not None else 0
+
                 elapsed = time.perf_counter() - fps_window_start
                 if elapsed >= 1.0:
                     fps = fps_window_frames / elapsed
                     self.health_registry.update(
                         self.camera_id,
                         fps=fps,
+                        resolution=res_str,
                         frames_processed=processed_count,
+                        line_in_count=in_cnt,
+                        line_out_count=out_cnt,
                     )
                     fps_window_start = time.perf_counter()
                     fps_window_frames = 0
                 else:
                     self.health_registry.update(
                         self.camera_id,
+                        resolution=res_str,
                         frames_processed=processed_count,
+                        line_in_count=in_cnt,
+                        line_out_count=out_cnt,
                     )
         except Exception as exc:
             logger.exception("Unhandled error in camera worker '%s': %s", self.camera_id, exc)

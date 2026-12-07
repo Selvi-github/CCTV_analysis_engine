@@ -101,12 +101,21 @@ class ClipRecorder:
     ) -> None:
         """Schedule a pre+post intrusion clip for event_id."""
         effective_fps = max(5.0, min(float(fps), 30.0))
-        post_frames = max(int(self.post_seconds * effective_fps), 15)
+        min_total_frames = int(5.5 * effective_fps)
+        max_total_frames = int(9.5 * effective_fps)
+        desired_post = int(self.post_seconds * effective_fps)
 
         with self._lock:
             pre_frames = list(self._buffers.get(camera_id, []))
             if not pre_frames:
                 return
+            max_pre = max(1, max_total_frames - desired_post)
+            if len(pre_frames) > max_pre:
+                pre_frames = pre_frames[-max_pre:]
+
+            post_frames = max(desired_post, min_total_frames - len(pre_frames))
+            post_frames = min(post_frames, max(15, max_total_frames - len(pre_frames)))
+
             job = _PendingClip(
                 event_id=event_id,
                 camera_id=camera_id,

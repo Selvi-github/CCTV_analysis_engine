@@ -161,6 +161,9 @@ def draw_detections(
         "bicycle": (255, 255, 0),
     }
 
+    placed_boxes: List[Tuple[int, int, int, int]] = []
+    img_h, img_w = annotated.shape[:2]
+
     for item in items:
         x1, y1, x2, y2 = item.bbox
         color = palette.get(item.class_name, (200, 200, 200))
@@ -173,18 +176,28 @@ def draw_detections(
             label = f"{item.class_name} {item.confidence:.2f}"
 
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-        label_y = max(y1 - 6, th + 4)
-        cv2.rectangle(
-            annotated,
-            (x1, label_y - th - 4),
-            (x1 + tw + 6, label_y + 2),
-            color,
-            -1,
-        )
+        box_w = tw + 6
+        box_h = th + 6
+        lx1 = max(0, min(x1, img_w - box_w))
+        ly2 = max(box_h, y1)
+        ly1 = ly2 - box_h
+
+        # Shift label vertically if it overlaps an already-placed label
+        for px1, py1, px2, py2 in placed_boxes:
+            if not (lx1 + box_w <= px1 or lx1 >= px2 or ly2 <= py1 or ly1 >= py2):
+                if py1 - box_h >= 0:
+                    ly2 = py1 - 2
+                    ly1 = ly2 - box_h
+                elif py2 + box_h <= img_h:
+                    ly1 = py2 + 2
+                    ly2 = ly1 + box_h
+
+        placed_boxes.append((lx1, ly1, lx1 + box_w, ly2))
+        cv2.rectangle(annotated, (lx1, ly1), (lx1 + box_w, ly2), color, -1)
         cv2.putText(
             annotated,
             label,
-            (x1 + 3, label_y - 2),
+            (lx1 + 3, ly2 - 4),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.5,
             (0, 0, 0),

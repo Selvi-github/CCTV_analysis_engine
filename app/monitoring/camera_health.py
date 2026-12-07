@@ -17,10 +17,13 @@ class CameraHealth(BaseModel):
     source_uri: str
     status: str = "initializing"  # initializing, connected, reconnecting, disconnected, completed, error, stopped
     fps: float = 0.0
+    resolution: Optional[str] = None
     last_frame_timestamp: Optional[str] = None
     frames_read: int = 0
     frames_processed: int = 0
     reconnect_count: int = 0
+    line_in_count: int = 0
+    line_out_count: int = 0
     error_message: Optional[str] = None
     updated_at: str = ""
 
@@ -56,10 +59,13 @@ class HealthRegistry:
         *,
         status: Optional[str] = None,
         fps: Optional[float] = None,
+        resolution: Optional[str] = None,
         last_frame_timestamp: Optional[str] = None,
         frames_read: Optional[int] = None,
         frames_processed: Optional[int] = None,
         reconnect_count: Optional[int] = None,
+        line_in_count: Optional[int] = None,
+        line_out_count: Optional[int] = None,
         error_message: Optional[str] = None,
         clear_error: bool = False,
     ) -> None:
@@ -71,6 +77,8 @@ class HealthRegistry:
                 cam.status = status
             if fps is not None:
                 cam.fps = round(fps, 2)
+            if resolution is not None:
+                cam.resolution = resolution
             if last_frame_timestamp is not None:
                 cam.last_frame_timestamp = last_frame_timestamp
             if frames_read is not None:
@@ -79,6 +87,10 @@ class HealthRegistry:
                 cam.frames_processed = frames_processed
             if reconnect_count is not None:
                 cam.reconnect_count = reconnect_count
+            if line_in_count is not None:
+                cam.line_in_count = line_in_count
+            if line_out_count is not None:
+                cam.line_out_count = line_out_count
             if clear_error:
                 cam.error_message = None
             elif error_message is not None:

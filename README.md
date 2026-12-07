@@ -259,7 +259,7 @@ cameras:
 pytest -v
 ```
 
-All 12 automated tests cover polygon membership, overnight time windows, zone intrusion deduplication, line-crossing IN/OUT direction & debouncing, loitering dwell duration & exit reset, YAML/JSON config validation, SQLite event persistence + snapshots + JSON export, video file error handling, RTSP exponential-backoff reconnection, and FastAPI endpoints.
+All 16 automated tests cover polygon membership, overnight time windows, zone intrusion deduplication and re-entry, line-crossing IN/OUT direction & debouncing, loitering dwell duration & exit reset, YAML/JSON config validation, YOLO empty-frame & label rendering, ByteTrack ID continuity, 5–10s intrusion clip duration verification, SQLite event persistence + snapshots + JSON export, video file error handling, RTSP exponential-backoff reconnection, and FastAPI endpoints.
 
 ---
 

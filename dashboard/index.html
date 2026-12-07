@@ -26,6 +26,8 @@
     }
     header {
       display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 20px;
@@ -34,7 +36,7 @@
     }
     h1 { font-size: 1.4rem; font-weight: 600; }
     h2 { font-size: 1.1rem; margin: 22px 0 12px; color: var(--accent); }
-    .controls { display: flex; gap: 10px; align-items: center; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     button, select, input {
       background: var(--surface);
       color: var(--text);
@@ -45,6 +47,8 @@
     }
     button { cursor: pointer; background: #0284c7; border-color: #0284c7; font-weight: 500; }
     button:hover { background: #0369a1; }
+    .btn-secondary { background: #334155; border-color: #475569; }
+    .btn-secondary:hover { background: #475569; }
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -88,6 +92,7 @@
     .badge-ok { background: rgba(34,197,94,0.18); color: var(--green); }
     .badge-warn { background: rgba(245,158,11,0.18); color: var(--amber); }
     .badge-err { background: rgba(239,68,68,0.18); color: var(--red); }
+    .badge-info { background: rgba(56,189,248,0.18); color: var(--accent); }
     .cam-stream {
       width: 100%;
       aspect-ratio: 16 / 9;
@@ -96,11 +101,19 @@
       object-fit: contain;
     }
     .cam-meta {
-      padding: 8px 14px;
-      font-size: 0.8rem;
+      padding: 10px 14px;
+      font-size: 0.78rem;
       color: var(--muted);
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 12px;
+    }
+    .cam-meta strong { color: var(--text); }
+    .cam-err {
+      grid-column: 1 / -1;
+      color: var(--red);
+      margin-top: 4px;
+      word-break: break-word;
     }
     .filters {
       display: flex;
@@ -109,14 +122,18 @@
       margin-bottom: 12px;
       align-items: center;
     }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
     table {
       width: 100%;
       border-collapse: collapse;
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
+      min-width: 960px;
     }
     th, td {
       text-align: left;
@@ -136,6 +153,36 @@
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .empty { color: var(--muted); padding: 20px; text-align: center; }
+
+    /* Modal for inline video clip playback */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-width: 780px;
+      width: 100%;
+      overflow: hidden;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-body { padding: 14px; background: #020617; }
+    .modal-body video { width: 100%; max-height: 70vh; border-radius: 6px; }
   </style>
 </head>
 <body>
@@ -147,7 +194,7 @@
     <div class="controls">
       <button onclick="refreshAll()">Refresh Now</button>
       <a href="/events/export" download="events.json"><button type="button">Export JSON</button></a>
-      <a href="/docs" target="_blank"><button type="button" style="background:#334155;border-color:#475569;">API Docs</button></a>
+      <a href="/docs" target="_blank"><button type="button" class="btn-secondary">API Docs</button></a>
     </div>
   </header>
 
@@ -177,33 +224,74 @@
       <option value="LINE_CROSSING">LINE_CROSSING</option>
       <option value="LOITERING">LOITERING</option>
     </select>
+    <label style="font-size:0.8rem;color:var(--muted);">From:
+      <input type="datetime-local" id="filter-start" onchange="loadEvents()" />
+    </label>
+    <label style="font-size:0.8rem;color:var(--muted);">To:
+      <input type="datetime-local" id="filter-end" onchange="loadEvents()" />
+    </label>
+    <button type="button" class="btn-secondary" onclick="clearFilters()">Clear Filters</button>
   </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Event ID</th>
-        <th>Type</th>
-        <th>Camera</th>
-        <th>Track</th>
-        <th>Class</th>
-        <th>Confidence</th>
-        <th>Zone / Line</th>
-        <th>Timestamp</th>
-        <th>Snapshot</th>
-        <th>Clip</th>
-      </tr>
-    </thead>
-    <tbody id="events-body">
-      <tr><td colspan="10" class="empty">Loading events...</td></tr>
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Event ID</th>
+          <th>Type</th>
+          <th>Camera</th>
+          <th>Track</th>
+          <th>Class</th>
+          <th>Confidence</th>
+          <th>Zone / Line</th>
+          <th>Details</th>
+          <th>Timestamp</th>
+          <th>Snapshot</th>
+          <th>Clip</th>
+        </tr>
+      </thead>
+      <tbody id="events-body">
+        <tr><td colspan="11" class="empty">Loading events...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="modal-backdrop" id="clip-modal" onclick="if(event.target===this) closeClipModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong id="clip-modal-title">Intrusion Clip</strong>
+        <button type="button" class="btn-secondary" onclick="closeClipModal()">Close</button>
+      </div>
+      <div class="modal-body">
+        <video id="clip-video" controls autoplay></video>
+      </div>
+    </div>
+  </div>
 
   <script>
+    let renderedCameraIds = "";
+
     function statusBadge(status) {
       if (status === "connected" || status === "completed") return `<span class="badge badge-ok">${status}</span>`;
       if (status === "reconnecting" || status === "connecting" || status === "initializing") return `<span class="badge badge-warn">${status}</span>`;
       return `<span class="badge badge-err">${status}</span>`;
+    }
+
+    function formatTime(isoStr) {
+      if (!isoStr) return "-";
+      return new Date(isoStr).toLocaleString();
+    }
+
+    function renderCamMeta(c) {
+      return `
+        <span>FPS: <strong>${c.fps.toFixed(1)}</strong></span>
+        <span>Res: <strong>${c.resolution || "-"}</strong></span>
+        <span>Line IN/OUT: <strong>${c.line_in_count ?? 0} / ${c.line_out_count ?? 0}</strong></span>
+        <span>Reconnects: <strong>${c.reconnect_count ?? 0}</strong></span>
+        <span>Frames: <strong>${c.frames_processed}</strong></span>
+        <span>Last Frame: <strong>${c.last_frame_timestamp ? new Date(c.last_frame_timestamp).toLocaleTimeString() : "-"}</strong></span>
+        ${c.error_message ? `<span class="cam-err">Error: ${c.error_message}</span>` : ""}
+      `;
     }
 
     async function loadHealth() {
@@ -218,28 +306,39 @@
       const prevSelected = camSelect.value;
 
       if (!data.cameras.length) {
+        renderedCameraIds = "";
         grid.innerHTML = `<div class="empty">No cameras configured. Use POST /cameras or configs/cameras.yaml.</div>`;
         return;
       }
 
-      camSelect.innerHTML = `<option value="">All Cameras</option>` +
-        data.cameras.map(c => `<option value="${c.camera_id}">${c.camera_id}</option>`).join("");
-      camSelect.value = prevSelected;
+      const idsKey = data.cameras.map(c => c.camera_id).join(",");
+      if (idsKey !== renderedCameraIds) {
+        renderedCameraIds = idsKey;
+        camSelect.innerHTML = `<option value="">All Cameras</option>` +
+          data.cameras.map(c => `<option value="${c.camera_id}">${c.camera_id}</option>`).join("");
+        camSelect.value = prevSelected;
 
-      grid.innerHTML = data.cameras.map(c => `
-        <div class="cam-card">
-          <div class="cam-header">
-            <strong>${c.camera_id}</strong>
-            ${statusBadge(c.status)}
+        grid.innerHTML = data.cameras.map(c => `
+          <div class="cam-card" id="cam-card-${c.camera_id}">
+            <div class="cam-header">
+              <strong>${c.camera_id} <span style="color:var(--muted);font-weight:400;font-size:0.78rem;">(${c.source_type.toUpperCase()})</span></strong>
+              <span id="cam-badge-${c.camera_id}">${statusBadge(c.status)}</span>
+            </div>
+            <img class="cam-stream" src="/cameras/${c.camera_id}/stream" alt="Stream ${c.camera_id}" />
+            <div class="cam-meta" id="cam-meta-${c.camera_id}">
+              ${renderCamMeta(c)}
+            </div>
           </div>
-          <img class="cam-stream" src="/cameras/${c.camera_id}/stream" alt="Stream ${c.camera_id}" />
-          <div class="cam-meta">
-            <span>FPS: <strong>${c.fps.toFixed(1)}</strong></span>
-            <span>Frames: ${c.frames_processed}</span>
-            <span>${c.error_message ? "Err: " + c.error_message : c.source_type.toUpperCase()}</span>
-          </div>
-        </div>
-      `).join("");
+        `).join("");
+      } else {
+        // Update live health fields without interrupting MJPEG <img> stream
+        for (const c of data.cameras) {
+          const badgeEl = document.getElementById(`cam-badge-${c.camera_id}`);
+          const metaEl = document.getElementById(`cam-meta-${c.camera_id}`);
+          if (badgeEl) badgeEl.innerHTML = statusBadge(c.status);
+          if (metaEl) metaEl.innerHTML = renderCamMeta(c);
+        }
+      }
     }
 
     async function loadStats() {
@@ -251,25 +350,76 @@
       document.getElementById("kpi-loiter").textContent = stats.LOITERING;
     }
 
+    function formatDetails(e) {
+      const m = e.metadata || {};
+      if (e.event_type === "LINE_CROSSING") {
+        const dir = m.direction || "-";
+        return `<span class="badge badge-info">${dir}</span> IN:${m.in_count ?? 0} OUT:${m.out_count ?? 0}`;
+      }
+      if (e.event_type === "LOITERING") {
+        return `<span class="badge badge-warn">${m.dwell_seconds ?? "-"}s / ${m.threshold_seconds ?? "-"}s</span>`;
+      }
+      if (e.event_type === "ZONE_INTRUSION") {
+        return `<span class="badge badge-err">Zone Entry</span>`;
+      }
+      return "-";
+    }
+
+    function openClipModal(url, eventId) {
+      const modal = document.getElementById("clip-modal");
+      const video = document.getElementById("clip-video");
+      document.getElementById("clip-modal-title").textContent = `Intrusion Clip — ${eventId}`;
+      video.src = url;
+      modal.classList.add("open");
+    }
+
+    function closeClipModal() {
+      const modal = document.getElementById("clip-modal");
+      const video = document.getElementById("clip-video");
+      video.pause();
+      video.removeAttribute("src");
+      modal.classList.remove("open");
+    }
+
+    function clearFilters() {
+      document.getElementById("filter-camera").value = "";
+      document.getElementById("filter-type").value = "";
+      document.getElementById("filter-start").value = "";
+      document.getElementById("filter-end").value = "";
+      loadEvents();
+    }
+
     async function loadEvents() {
       const cam = document.getElementById("filter-camera").value;
       const typ = document.getElementById("filter-type").value;
+      const startVal = document.getElementById("filter-start").value;
+      const endVal = document.getElementById("filter-end").value;
+
       const params = new URLSearchParams({ limit: "50" });
       if (cam) params.set("camera_id", cam);
       if (typ) params.set("event_type", typ);
+      if (startVal) params.set("start_time", new Date(startVal).toISOString());
+      if (endVal) params.set("end_time", new Date(endVal).toISOString());
 
       const res = await fetch("/events?" + params.toString());
       const data = await res.json();
       const tbody = document.getElementById("events-body");
 
       if (!data.events.length) {
-        tbody.innerHTML = `<tr><td colspan="10" class="empty">No events recorded yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11" class="empty">No events recorded for selected filters.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = data.events.map(e => {
         const snapUrl = e.snapshot_path ? "/" + e.snapshot_path.replace(/^\/+/, "") : "";
         const clipUrl = e.clip_path ? "/" + e.clip_path.replace(/^\/+/, "") : "";
+        let clipCell = `<span style="color:var(--muted);">N/A</span>`;
+        if (clipUrl) {
+          clipCell = `<button type="button" style="padding:4px 8px;font-size:0.78rem;" onclick="openClipModal('${clipUrl}', '${e.event_id}')">Play Clip</button>`;
+        } else if (e.event_type === "ZONE_INTRUSION") {
+          clipCell = `<span class="badge badge-warn">Recording...</span>`;
+        }
+
         return `
           <tr>
             <td><code>${e.event_id}</code></td>
@@ -279,9 +429,10 @@
             <td>${e.object_class}</td>
             <td>${(e.confidence * 100).toFixed(1)}%</td>
             <td>${e.zone_or_line}</td>
-            <td>${new Date(e.timestamp).toLocaleString()}</td>
+            <td>${formatDetails(e)}</td>
+            <td>${formatTime(e.timestamp)}</td>
             <td>${snapUrl ? `<a href="${snapUrl}" target="_blank"><img class="thumb" src="${snapUrl}" alt="snapshot" /></a>` : "-"}</td>
-            <td>${clipUrl ? `<a href="${clipUrl}" target="_blank">Play Clip</a>` : "-"}</td>
+            <td>${clipCell}</td>
           </tr>
         `;
       }).join("");
@@ -292,7 +443,7 @@
     }
 
     refreshAll();
-    setInterval(() => { loadStats(); loadEvents(); }, 4000);
+    setInterval(refreshAll, 4000);
   </script>
 </body>
 </html>
