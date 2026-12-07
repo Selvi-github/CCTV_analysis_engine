@@ -221,6 +221,7 @@ cameras:
 | `GET` | `/cameras` | List all configured cameras |
 | `GET` | `/cameras/{camera_id}` | Get camera configuration |
 | `DELETE` | `/cameras/{camera_id}` | Stop worker and remove camera |
+| `POST` | `/cameras/{camera_id}/restart` | Stop and restart a camera worker |
 | `GET` | `/cameras/{camera_id}/stream` | Live annotated MJPEG stream |
 | `GET` | `/events` | List events (`camera_id`, `event_type`, `start_time`, `end_time`, `limit`, `offset`) |
 | `GET` | `/events/stats` | Aggregate event counts by type |
@@ -259,7 +260,7 @@ cameras:
 pytest -v
 ```
 
-All 16 automated tests cover polygon membership, overnight time windows, zone intrusion deduplication and re-entry, line-crossing IN/OUT direction & debouncing, loitering dwell duration & exit reset, YAML/JSON config validation, YOLO empty-frame & label rendering, ByteTrack ID continuity, 5–10s intrusion clip duration verification, SQLite event persistence + snapshots + JSON export, video file error handling, RTSP exponential-backoff reconnection, and FastAPI endpoints.
+All 24 automated tests cover polygon membership, overnight time windows, zone intrusion deduplication and re-entry, line-crossing IN/OUT direction & debouncing & parallel/touching edge cases, loitering dwell duration & exit reset, YAML/JSON config validation, YOLO empty-frame & label rendering, ByteTrack ID continuity & per-camera isolation & reset, 5–10s intrusion clip duration verification & early-stream/EOF `INCOMPLETE` status handling, SQLite event persistence + snapshots + JSON export, video file error handling, RTSP exponential-backoff reconnection & credential redaction, and FastAPI/dashboard endpoints.
 
 ---
 
@@ -279,9 +280,18 @@ Measured on local hardware using `videos/sample_cctv.avi` (101 frames processed 
 | Peak Process Memory (RSS) | 532.3 MB |
 | Events Generated (101 frames) | 22 total (18 `ZONE_INTRUSION`, 3 `LINE_CROSSING`, 1 `LOITERING`) |
 
----
+### Queue Size Comparison (`videos/sample_cctv.avi`, 12s runs, warm CPU)
 
-## 12. Model Choice, Trade-offs, Limitations & Future Work
+| Queue Size | Frames Read | Processed | Dropped | Processing FPS | Avg End-to-End Latency | Events | Avg CPU | Peak RSS |
+|---|---|---|---|---|---|---|---|---|
+| `Q=2` (cold start) | 101 | 42 | 59 | 3.48 FPS | 3,683.6 ms | 7 | 335.0% | 475.7 MB |
+| `Q=5` | 108 | 91 | 17 | 7.56 FPS | 681.1 ms | 9 | 582.3% | 496.0 MB |
+| `Q=10` | 107 | 88 | 19 | 7.29 FPS | 711.8 ms | 9 | 560.9% | 501.9 MB |
+| `Q=30` | 107 | 89 | 18 | 7.39 FPS | 781.2 ms | 9 | 571.4% | 506.1 MB |
+
+> **Takeaway:** `Q=5` delivers the lowest steady-state latency (`681.1 ms`) and highest throughput (`7.56 FPS`) without excess queue-wait delay.
+
+---
 
 - **Model Choice (`yolov8n.pt`):** Chosen for fast CPU-only inference (~6.2 MB weights) while supporting all mandatory COCO classes (`person`, `car`, `truck`, `motorcycle`, `bicycle`). Trade-off: lower recall on small/distant objects or night/IR footage compared to `yolov8s`/`yolov8m`.
 - **Known Limitations:** CPU inference on an ultrabook CPU is ~2.8 FPS per 768x576 stream; multi-stream 1080p deployments require GPU acceleration (TensorRT/CUDA) or `FRAME_SKIP > 1`. Docker Compose was not executed locally because Docker Desktop is not installed on the test Windows host.
