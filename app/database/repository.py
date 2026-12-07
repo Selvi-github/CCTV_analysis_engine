@@ -29,6 +29,7 @@ class EventSchema(BaseModel):
     bbox: List[int]
     snapshot_path: Optional[str] = None
     clip_path: Optional[str] = None
+    clip_status: Optional[str] = None
     metadata: Dict[str, Any] = {}
 
 
@@ -45,6 +46,7 @@ def record_to_schema(rec: EventRecord) -> EventSchema:
         bbox=json.loads(rec.bbox_json),
         snapshot_path=rec.snapshot_path,
         clip_path=rec.clip_path,
+        clip_status=rec.clip_status,
         metadata=json.loads(rec.metadata_json) if rec.metadata_json else {},
     )
 
@@ -117,6 +119,7 @@ class AnalyticsRepository:
         bbox: Tuple[int, int, int, int] | List[int],
         snapshot_path: Optional[str] = None,
         clip_path: Optional[str] = None,
+        clip_status: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> EventSchema:
         with self._session_factory() as db:
@@ -132,6 +135,7 @@ class AnalyticsRepository:
                 bbox_json=json.dumps([int(x) for x in bbox]),
                 snapshot_path=snapshot_path,
                 clip_path=clip_path,
+                clip_status=clip_status,
                 metadata_json=json.dumps(metadata or {}),
             )
             db.add(rec)
@@ -139,12 +143,21 @@ class AnalyticsRepository:
             db.refresh(rec)
             return record_to_schema(rec)
 
-    def update_event_clip_path(self, event_id: str, clip_path: str) -> None:
+    def update_event_clip(
+        self,
+        event_id: str,
+        clip_path: Optional[str],
+        clip_status: str,
+    ) -> None:
         with self._session_factory() as db:
             rec = db.get(EventRecord, event_id)
             if rec is not None:
                 rec.clip_path = clip_path
+                rec.clip_status = clip_status
                 db.commit()
+
+    def update_event_clip_path(self, event_id: str, clip_path: str) -> None:
+        self.update_event_clip(event_id, clip_path, "COMPLETED")
 
     def list_events(
         self,

@@ -271,10 +271,21 @@
   <script>
     let renderedCameraIds = "";
 
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function statusBadge(status) {
-      if (status === "connected" || status === "completed") return `<span class="badge badge-ok">${status}</span>`;
-      if (status === "reconnecting" || status === "connecting" || status === "initializing") return `<span class="badge badge-warn">${status}</span>`;
-      return `<span class="badge badge-err">${status}</span>`;
+      const safe = escapeHtml(status);
+      if (status === "connected" || status === "completed") return `<span class="badge badge-ok">${safe}</span>`;
+      if (status === "reconnecting" || status === "connecting" || status === "initializing") return `<span class="badge badge-warn">${safe}</span>`;
+      return `<span class="badge badge-err">${safe}</span>`;
     }
 
     function formatTime(isoStr) {
@@ -285,12 +296,12 @@
     function renderCamMeta(c) {
       return `
         <span>FPS: <strong>${c.fps.toFixed(1)}</strong></span>
-        <span>Res: <strong>${c.resolution || "-"}</strong></span>
+        <span>Res: <strong>${escapeHtml(c.resolution || "-")}</strong></span>
         <span>Line IN/OUT: <strong>${c.line_in_count ?? 0} / ${c.line_out_count ?? 0}</strong></span>
         <span>Reconnects: <strong>${c.reconnect_count ?? 0}</strong></span>
         <span>Frames: <strong>${c.frames_processed}</strong></span>
         <span>Last Frame: <strong>${c.last_frame_timestamp ? new Date(c.last_frame_timestamp).toLocaleTimeString() : "-"}</strong></span>
-        ${c.error_message ? `<span class="cam-err">Error: ${c.error_message}</span>` : ""}
+        ${c.error_message ? `<span class="cam-err">Error: ${escapeHtml(c.error_message)}</span>` : ""}
       `;
     }
 
@@ -315,21 +326,24 @@
       if (idsKey !== renderedCameraIds) {
         renderedCameraIds = idsKey;
         camSelect.innerHTML = `<option value="">All Cameras</option>` +
-          data.cameras.map(c => `<option value="${c.camera_id}">${c.camera_id}</option>`).join("");
+          data.cameras.map(c => `<option value="${escapeHtml(c.camera_id)}">${escapeHtml(c.camera_id)}</option>`).join("");
         camSelect.value = prevSelected;
 
-        grid.innerHTML = data.cameras.map(c => `
-          <div class="cam-card" id="cam-card-${c.camera_id}">
+        grid.innerHTML = data.cameras.map(c => {
+          const cid = escapeHtml(c.camera_id);
+          return `
+          <div class="cam-card" id="cam-card-${cid}">
             <div class="cam-header">
-              <strong>${c.camera_id} <span style="color:var(--muted);font-weight:400;font-size:0.78rem;">(${c.source_type.toUpperCase()})</span></strong>
-              <span id="cam-badge-${c.camera_id}">${statusBadge(c.status)}</span>
+              <strong>${cid} <span style="color:var(--muted);font-weight:400;font-size:0.78rem;">(${escapeHtml(c.source_type.toUpperCase())})</span></strong>
+              <span id="cam-badge-${cid}">${statusBadge(c.status)}</span>
             </div>
-            <img class="cam-stream" src="/cameras/${c.camera_id}/stream" alt="Stream ${c.camera_id}" />
-            <div class="cam-meta" id="cam-meta-${c.camera_id}">
+            <img class="cam-stream" src="/cameras/${encodeURIComponent(c.camera_id)}/stream" alt="Stream ${cid}" />
+            <div class="cam-meta" id="cam-meta-${cid}">
               ${renderCamMeta(c)}
             </div>
           </div>
-        `).join("");
+        `;
+        }).join("");
       } else {
         // Update live health fields without interrupting MJPEG <img> stream
         for (const c of data.cameras) {
@@ -411,26 +425,30 @@
       }
 
       tbody.innerHTML = data.events.map(e => {
-        const snapUrl = e.snapshot_path ? "/" + e.snapshot_path.replace(/^\/+/, "") : "";
-        const clipUrl = e.clip_path ? "/" + e.clip_path.replace(/^\/+/, "") : "";
+        const snapUrl = e.snapshot_path ? "/" + encodeURI(e.snapshot_path.replace(/^\/+/, "")) : "";
+        const clipUrl = e.clip_path ? "/" + encodeURI(e.clip_path.replace(/^\/+/, "")) : "";
         let clipCell = `<span style="color:var(--muted);">N/A</span>`;
         if (clipUrl) {
-          clipCell = `<button type="button" style="padding:4px 8px;font-size:0.78rem;" onclick="openClipModal('${clipUrl}', '${e.event_id}')">Play Clip</button>`;
+          clipCell = `<button type="button" style="padding:4px 8px;font-size:0.78rem;" onclick="openClipModal('${escapeHtml(clipUrl)}', '${escapeHtml(e.event_id)}')">Play Clip</button>`;
+        } else if (e.clip_status === "INCOMPLETE") {
+          clipCell = `<span class="badge badge-warn" title="Stream ended before 5s of footage was available">Incomplete (&lt;5s)</span>`;
+        } else if (e.clip_status === "FAILED") {
+          clipCell = `<span class="badge badge-err">Failed</span>`;
         } else if (e.event_type === "ZONE_INTRUSION") {
           clipCell = `<span class="badge badge-warn">Recording...</span>`;
         }
 
         return `
           <tr>
-            <td><code>${e.event_id}</code></td>
-            <td><strong>${e.event_type}</strong></td>
-            <td>${e.camera_id}</td>
+            <td><code>${escapeHtml(e.event_id)}</code></td>
+            <td><strong>${escapeHtml(e.event_type)}</strong></td>
+            <td>${escapeHtml(e.camera_id)}</td>
             <td>#${e.track_id}</td>
-            <td>${e.object_class}</td>
+            <td>${escapeHtml(e.object_class)}</td>
             <td>${(e.confidence * 100).toFixed(1)}%</td>
-            <td>${e.zone_or_line}</td>
+            <td>${escapeHtml(e.zone_or_line)}</td>
             <td>${formatDetails(e)}</td>
-            <td>${formatTime(e.timestamp)}</td>
+            <td>${escapeHtml(formatTime(e.timestamp))}</td>
             <td>${snapUrl ? `<a href="${snapUrl}" target="_blank"><img class="thumb" src="${snapUrl}" alt="snapshot" /></a>` : "-"}</td>
             <td>${clipCell}</td>
           </tr>

@@ -68,8 +68,9 @@ class ByteTrackTracker:
         match_thresh: float = 0.8,
         frame_rate: int = 30,
         max_trajectory_len: int = 64,
+        max_stale_frames: int = 120,
     ) -> None:
-        args = SimpleNamespace(
+        self._args = SimpleNamespace(
             track_high_thresh=track_high_thresh,
             track_low_thresh=track_low_thresh,
             new_track_thresh=new_track_thresh,
@@ -77,10 +78,28 @@ class ByteTrackTracker:
             match_thresh=match_thresh,
             fuse_score=True,
         )
-        self._tracker = BYTETracker(args)
+        self._tracker = BYTETracker(self._args)
         self._max_trajectory_len = max_trajectory_len
+        self._max_stale_frames = max_stale_frames
+        self._frame_seq: int = 0
         self._trajectories: Dict[int, Deque[Tuple[int, int]]] = {}
         self._hit_counts: Dict[int, int] = {}
+        self._last_seen_frame: Dict[int, int] = {}
+
+    def reset(self) -> None:
+        """Reset tracker state and clear stored trajectories."""
+        self._tracker = BYTETracker(self._args)
+        self._frame_seq = 0
+        self._trajectories.clear()
+        self._hit_counts.clear()
+        self._last_seen_frame.clear()
+
+    def _prune_stale(self) -> None:
+        cutoff = self._frame_seq - self._max_stale_frames
+        for tid in [k for k, last_f in self._last_seen_frame.items() if last_f < cutoff]:
+            self._last_seen_frame.pop(tid, None)
+            self._trajectories.pop(tid, None)
+            self._hit_counts.pop(tid, None)
 
     def update(
         self,
@@ -89,6 +108,7 @@ class ByteTrackTracker:
         timestamp: Optional[datetime] = None,
     ) -> List[TrackedObject]:
         """Associate detections with existing tracks and return active TrackedObjects."""
+        self._frame_seq += 1
         if not detections:
             empty_batch = _DetectionBatch(
                 xyxy=np.zeros((0, 4), dtype=np.float32),
@@ -96,6 +116,7 @@ class ByteTrackTracker:
                 cls=np.zeros((0,), dtype=np.float32),
             )
             self._tracker.update(empty_batch, img=frame)
+            self._prune_stale()
             return []
 
         xyxy = np.array([d.bbox for d in detections], dtype=np.float32)
@@ -127,6 +148,7 @@ class ByteTrackTracker:
             traj.append(pos)
 
             self._hit_counts[track_id] = self._hit_counts.get(track_id, 0) + 1
+            self._last_seen_frame[track_id] = self._frame_seq
 
             tracked_objects.append(
                 TrackedObject(
@@ -143,4 +165,5 @@ class ByteTrackTracker:
                 )
             )
 
+        self._prune_stale()
         return tracked_objects

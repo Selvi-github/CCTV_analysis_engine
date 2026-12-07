@@ -74,6 +74,22 @@ def remove_camera(camera_id: str, request: Request) -> dict:
     return {"deleted": True, "camera_id": camera_id}
 
 
+@router.post("/{camera_id}/restart", response_model=CameraResponse)
+def restart_camera(camera_id: str, request: Request) -> CameraResponse:
+    """Stop and restart a camera's processing worker."""
+    engine = _get_engine(request)
+    cam = engine.get_camera(camera_id)
+    if cam is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Camera '{camera_id}' not found",
+        )
+    engine.remove_camera(camera_id)
+    cfg = engine.add_camera(cam, start_worker=True)
+    health = engine.get_camera_health(cfg.camera_id)
+    return CameraResponse(camera=cfg, status=health.status if health else "stopped")
+
+
 @router.get("/{camera_id}/stream")
 def stream_camera_mjpeg(camera_id: str, request: Request) -> StreamingResponse:
     """Stream annotated video frames as MJPEG for dashboard monitoring."""

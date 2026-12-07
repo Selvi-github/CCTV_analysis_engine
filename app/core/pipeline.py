@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 import cv2
 import numpy as np
 
-from app.core.config import CameraConfig, settings
+from app.core.config import CameraConfig, redact_rtsp_credentials, settings
 from app.core.logging import get_logger
 from app.database.repository import AnalyticsRepository
 from app.detection.yolo_detector import YOLODetector, draw_detections
@@ -60,7 +60,7 @@ class CameraWorker:
         self.health_registry.register(
             self.camera_id,
             self.config.source.type,
-            self.config.source.uri,
+            redact_rtsp_credentials(self.config.source.uri),
         )
         self._stop_event.clear()
         self.ingestion.start()

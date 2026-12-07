@@ -1,14 +1,15 @@
-"""Pre/post-event ring buffer and asynchronous MP4 clip recorder."""
+"""Pre/post-event timestamped ring buffer and asynchronous MP4 clip recorder."""
 
 from __future__ import annotations
 
 import shutil
 import subprocess
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Deque, Dict, List, Optional
+from typing import Callable, Deque, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -17,6 +18,9 @@ from app.core.config import settings
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+MIN_CLIP_SECONDS = 5.0
+MAX_CLIP_SECONDS = 10.0
 
 
 def _find_ffmpeg() -> Optional[str]:
@@ -35,14 +39,14 @@ def _find_ffmpeg() -> Optional[str]:
 class _PendingClip:
     event_id: str
     camera_id: str
-    frames: List[np.ndarray]
-    remaining_post_frames: int
-    fps: float
-    on_complete: Optional[Callable[[str, str], None]] = None
+    trigger_ts: float
+    frames: List[Tuple[float, np.ndarray]]
+    target_total_seconds: float
+    on_complete: Optional[Callable[[str, Optional[str], str], None]] = None
 
 
 class ClipRecorder:
-    """Maintains per-camera frame ring buffers and writes 5-10s intrusion clips."""
+    """Maintains per-camera timestamped frame ring buffers and writes 5-10s intrusion clips."""
 
     def __init__(
         self,
@@ -50,42 +54,61 @@ class ClipRecorder:
         pre_seconds: float = settings.CLIP_PRE_SECONDS,
         post_seconds: float = settings.CLIP_POST_SECONDS,
         buffer_fps: int = settings.RING_BUFFER_FPS,
+        min_clip_seconds: float = MIN_CLIP_SECONDS,
+        max_clip_seconds: float = MAX_CLIP_SECONDS,
     ) -> None:
         self.clips_dir = Path(clips_dir)
-        self.pre_seconds = pre_seconds
-        self.post_seconds = post_seconds
-        self.buffer_fps = max(1, buffer_fps)
+        self.pre_seconds = max(0.5, float(pre_seconds))
+        self.post_seconds = max(2.0, float(post_seconds))
+        self.buffer_fps = max(1, int(buffer_fps))
+        self.min_clip_seconds = min_clip_seconds
+        self.max_clip_seconds = max_clip_seconds
         self._ffmpeg_exe = _find_ffmpeg()
 
         self._lock = threading.Lock()
-        self._buffers: Dict[str, Deque[np.ndarray]] = {}
+        self._buffers: Dict[str, Deque[Tuple[float, np.ndarray]]] = {}
         self._pending: Dict[str, List[_PendingClip]] = {}
 
-    def push_frame(self, camera_id: str, frame: np.ndarray) -> None:
-        """Append frame to camera ring buffer and feed any active post-event recordings."""
+    def push_frame(
+        self,
+        camera_id: str,
+        frame: np.ndarray,
+        frame_ts: Optional[float] = None,
+    ) -> None:
+        """Append timestamped frame to camera ring buffer and active post-event jobs."""
         if frame is None or frame.size == 0:
             return
 
-        ready_to_write: List[_PendingClip] = []
+        now_ts = float(frame_ts) if frame_ts is not None else time.monotonic()
         frame_copy = frame.copy()
+        ready_to_write: List[_PendingClip] = []
 
         with self._lock:
             buf = self._buffers.get(camera_id)
             if buf is None:
-                maxlen = max(10, int(self.pre_seconds * self.buffer_fps))
+                maxlen = max(15, int((self.pre_seconds + 2.0) * max(self.buffer_fps, 15)))
                 buf = deque(maxlen=maxlen)
                 self._buffers[camera_id] = buf
-            buf.append(frame_copy)
+            buf.append((now_ts, frame_copy))
+
+            # Evict frames older than pre_seconds to keep buffer time-accurate
+            cutoff = now_ts - self.pre_seconds
+            while len(buf) > 1 and buf[0][0] < cutoff:
+                buf.popleft()
 
             pending_list = self._pending.get(camera_id, [])
             still_pending: List[_PendingClip] = []
             for job in pending_list:
-                job.frames.append(frame_copy)
-                job.remaining_post_frames -= 1
-                if job.remaining_post_frames <= 0:
+                job.frames.append((now_ts, frame_copy))
+                span = job.frames[-1][0] - job.frames[0][0]
+                post_elapsed = now_ts - job.trigger_ts
+                if span >= job.target_total_seconds or (
+                    span >= self.min_clip_seconds and post_elapsed >= self.post_seconds
+                ):
                     ready_to_write.append(job)
                 else:
                     still_pending.append(job)
+
             if pending_list:
                 self._pending[camera_id] = still_pending
 
@@ -97,42 +120,39 @@ class ClipRecorder:
         camera_id: str,
         event_id: str,
         fps: float = 15.0,
-        on_complete: Optional[Callable[[str, str], None]] = None,
+        trigger_ts: Optional[float] = None,
+        on_complete: Optional[Callable[[str, Optional[str], str], None]] = None,
     ) -> None:
-        """Schedule a pre+post intrusion clip for event_id."""
-        effective_fps = max(5.0, min(float(fps), 30.0))
-        min_total_frames = int(5.5 * effective_fps)
-        max_total_frames = int(9.5 * effective_fps)
-        desired_post = int(self.post_seconds * effective_fps)
+        """Schedule a timestamp-measured 5-10s pre+post intrusion clip for event_id."""
+        now_ts = float(trigger_ts) if trigger_ts is not None else time.monotonic()
+        target_total = min(
+            self.max_clip_seconds - 0.5,
+            max(self.min_clip_seconds + 0.5, self.pre_seconds + self.post_seconds),
+        )
 
         with self._lock:
-            pre_frames = list(self._buffers.get(camera_id, []))
-            if not pre_frames:
-                return
-            max_pre = max(1, max_total_frames - desired_post)
-            if len(pre_frames) > max_pre:
-                pre_frames = pre_frames[-max_pre:]
-
-            post_frames = max(desired_post, min_total_frames - len(pre_frames))
-            post_frames = min(post_frames, max(15, max_total_frames - len(pre_frames)))
+            buf = self._buffers.get(camera_id, deque())
+            cutoff = now_ts - self.pre_seconds
+            pre_frames = [(ts, frm) for ts, frm in buf if ts >= cutoff]
+            if not pre_frames and buf:
+                pre_frames = [buf[-1]]
 
             job = _PendingClip(
                 event_id=event_id,
                 camera_id=camera_id,
+                trigger_ts=now_ts,
                 frames=pre_frames,
-                remaining_post_frames=post_frames,
-                fps=effective_fps,
+                target_total_seconds=target_total,
                 on_complete=on_complete,
             )
             self._pending.setdefault(camera_id, []).append(job)
 
     def flush_camera(self, camera_id: str) -> None:
-        """Immediately finalize any pending clips for a camera (e.g. at EOF or stop)."""
+        """Finalize any pending clips on EOF/shutdown/disconnect; mark short clips INCOMPLETE."""
         with self._lock:
             pending_list = self._pending.pop(camera_id, [])
         for job in pending_list:
-            if job.frames:
-                self._write_clip_sync(job)
+            self._write_clip_sync(job)
 
     def _spawn_writer(self, job: _PendingClip) -> None:
         t = threading.Thread(
@@ -144,39 +164,70 @@ class ClipRecorder:
         t.start()
 
     def _write_clip_sync(self, job: _PendingClip) -> None:
-        if not job.frames:
+        if len(job.frames) < 2:
+            logger.warning(
+                "Clip %s marked INCOMPLETE: insufficient frames (%d)",
+                job.event_id,
+                len(job.frames),
+            )
+            if job.on_complete:
+                job.on_complete(job.event_id, None, "INCOMPLETE")
             return
+
+        actual_span = job.frames[-1][0] - job.frames[0][0]
+        if actual_span < self.min_clip_seconds:
+            logger.warning(
+                "Clip %s marked INCOMPLETE: stream ended after %.2fs (< %.1fs minimum)",
+                job.event_id,
+                actual_span,
+                self.min_clip_seconds,
+            )
+            if job.on_complete:
+                job.on_complete(job.event_id, None, "INCOMPLETE")
+            return
+
+        # Trim to max_clip_seconds if needed while preserving real-time playback speed
+        frames_to_write = job.frames
+        if actual_span > self.max_clip_seconds:
+            start_cutoff = job.frames[-1][0] - self.max_clip_seconds
+            frames_to_write = [(ts, frm) for ts, frm in job.frames if ts >= start_cutoff]
+            actual_span = frames_to_write[-1][0] - frames_to_write[0][0]
+
+        effective_fps = max(1.0, min(30.0, (len(frames_to_write) - 1) / max(actual_span, 0.1)))
+        raw_frames = [frm for _, frm in frames_to_write]
+
         try:
             cam_dir = self.clips_dir / job.camera_id
             cam_dir.mkdir(parents=True, exist_ok=True)
             out_path = cam_dir / f"{job.event_id}.mp4"
-            h, w = job.frames[0].shape[:2]
+            h, w = raw_frames[0].shape[:2]
 
+            wrote_ok = False
             if self._ffmpeg_exe:
-                ok = self._write_via_ffmpeg(job.frames, out_path, w, h, job.fps)
-                if ok:
-                    if job.on_complete:
-                        job.on_complete(job.event_id, out_path.as_posix())
-                    return
+                wrote_ok = self._write_via_ffmpeg(raw_frames, out_path, w, h, effective_fps)
 
-            # Fallback to OpenCV VideoWriter
-            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-            writer = cv2.VideoWriter(str(out_path), fourcc, job.fps, (w, h))
-            if not writer.isOpened():
-                logger.error("Failed to open VideoWriter for %s", out_path)
-                return
-            try:
-                for frm in job.frames:
-                    if frm.shape[:2] != (h, w):
-                        frm = cv2.resize(frm, (w, h))
-                    writer.write(frm)
-            finally:
-                writer.release()
+            if not wrote_ok:
+                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+                writer = cv2.VideoWriter(str(out_path), fourcc, effective_fps, (w, h))
+                if not writer.isOpened():
+                    logger.error("Failed to open VideoWriter for %s", out_path)
+                    if job.on_complete:
+                        job.on_complete(job.event_id, None, "FAILED")
+                    return
+                try:
+                    for frm in raw_frames:
+                        if frm.shape[:2] != (h, w):
+                            frm = cv2.resize(frm, (w, h))
+                        writer.write(frm)
+                finally:
+                    writer.release()
 
             if job.on_complete:
-                job.on_complete(job.event_id, out_path.as_posix())
+                job.on_complete(job.event_id, out_path.as_posix(), "COMPLETED")
         except Exception as exc:
             logger.error("Failed to write clip %s: %s", job.event_id, exc)
+            if job.on_complete:
+                job.on_complete(job.event_id, None, "FAILED")
 
     def _write_via_ffmpeg(
         self,
@@ -187,7 +238,6 @@ class ClipRecorder:
         fps: float,
     ) -> bool:
         assert self._ffmpeg_exe is not None
-        # Ensure even dimensions for yuv420p
         even_w = width - (width % 2)
         even_h = height - (height % 2)
         cmd = [
@@ -202,7 +252,7 @@ class ClipRecorder:
             "-s",
             f"{even_w}x{even_h}",
             "-r",
-            f"{fps:.2f}",
+            f"{fps:.3f}",
             "-i",
             "-",
             "-an",

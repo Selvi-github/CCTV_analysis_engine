@@ -62,6 +62,8 @@ class EventManager:
             snapshots_dir=self.snapshots_dir,
         )
 
+        initial_clip_status = "RECORDING" if trigger.event_type == "ZONE_INTRUSION" else None
+
         event = self.repository.create_event(
             event_id=event_id,
             camera_id=camera_id,
@@ -74,6 +76,7 @@ class EventManager:
             bbox=trigger.bbox,
             snapshot_path=snapshot_path,
             clip_path=None,
+            clip_status=initial_clip_status,
             metadata=trigger.metadata,
         )
 
@@ -82,7 +85,7 @@ class EventManager:
                 camera_id=camera_id,
                 event_id=event_id,
                 fps=stream_fps,
-                on_complete=self._on_clip_ready,
+                on_complete=self._on_clip_done,
             )
 
         logger.info(
@@ -97,6 +100,6 @@ class EventManager:
         )
         return event
 
-    def _on_clip_ready(self, event_id: str, clip_path: str) -> None:
-        self.repository.update_event_clip_path(event_id, clip_path)
-        logger.info("Saved intrusion clip for %s -> %s", event_id, clip_path)
+    def _on_clip_done(self, event_id: str, clip_path: Optional[str], clip_status: str) -> None:
+        self.repository.update_event_clip(event_id, clip_path, clip_status)
+        logger.info("Clip %s status=%s path=%s", event_id, clip_status, clip_path)

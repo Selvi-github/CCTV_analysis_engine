@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Dict, List, Literal, Optional, Tuple
 
@@ -153,6 +154,17 @@ class SourceConfig(BaseModel):
     type: Literal["file", "rtsp"]
     uri: str = Field(..., min_length=1)
     loop_file: bool = False
+
+    @model_validator(mode="after")
+    def validate_rtsp_uri(self) -> "SourceConfig":
+        if self.type == "rtsp" and not self.uri.lower().startswith(("rtsp://", "rtsps://")):
+            raise ValueError("RTSP source uri must start with 'rtsp://' or 'rtsps://'")
+        return self
+
+
+def redact_rtsp_credentials(uri: str) -> str:
+    """Mask userinfo (username:password@) in RTSP URLs for safe logging/API display."""
+    return re.sub(r"(rtsps?://)([^/@:]+):([^/@]+)@", r"\1\2:***@", uri, flags=re.IGNORECASE)
 
 
 class CameraConfig(BaseModel):

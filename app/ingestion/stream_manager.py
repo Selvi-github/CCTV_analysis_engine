@@ -11,7 +11,7 @@ from typing import Optional
 
 import numpy as np
 
-from app.core.config import CameraConfig, settings
+from app.core.config import CameraConfig, redact_rtsp_credentials, settings
 from app.core.logging import get_logger
 from app.ingestion.rtsp_stream import RTSPStreamReader
 from app.ingestion.video_file import VideoFileError, VideoFileReader
@@ -161,7 +161,7 @@ class CameraIngestionWorker:
                     self.health_registry.update(
                         self.camera_id,
                         status="disconnected",
-                        error_message=f"Failed to connect to RTSP stream {uri}",
+                        error_message=f"Failed to connect to RTSP stream {redact_rtsp_credentials(uri)}",
                     )
                 return
 

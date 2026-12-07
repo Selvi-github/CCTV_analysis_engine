@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, create_engine
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
@@ -48,6 +48,7 @@ class EventRecord(Base):
     bbox_json = Column(Text, nullable=False)
     snapshot_path = Column(Text, nullable=True)
     clip_path = Column(Text, nullable=True)
+    clip_status = Column(String(24), nullable=True)
     metadata_json = Column(Text, nullable=True)
     created_at = Column(
         DateTime(timezone=True),
@@ -71,4 +72,12 @@ def create_db_session_factory(database_url: str) -> sessionmaker[Session]:
         engine = create_engine(database_url, future=True)
 
     Base.metadata.create_all(bind=engine)
+
+    # Safe incremental migration for existing SQLite databases
+    if database_url.startswith("sqlite:///"):
+        with engine.begin() as conn:
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(events)")).fetchall()}
+            if "clip_status" not in cols:
+                conn.execute(text("ALTER TABLE events ADD COLUMN clip_status VARCHAR(24)"))
+
     return sessionmaker(bind=engine, autocommit=False, autoflush=False, expire_on_commit=False)

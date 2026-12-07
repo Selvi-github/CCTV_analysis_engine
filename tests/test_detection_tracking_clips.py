@@ -108,19 +108,20 @@ def test_clip_recorder_creates_5_to_10_second_clip(tmp_path: Path):
     frame = np.zeros((120, 160, 3), dtype=np.uint8)
 
     # Push 20 pre-event frames (2s @ 10fps)
-    for _ in range(20):
-        recorder.push_frame("cam_clip", frame)
+    for i in range(20):
+        recorder.push_frame("cam_clip", frame, frame_ts=i * 0.1)
 
     recorder.trigger_clip(
         camera_id="cam_clip",
         event_id="evt_clip_01",
         fps=10.0,
-        on_complete=lambda eid, path: saved.append((eid, path)),
+        trigger_ts=2.0,
+        on_complete=lambda eid, path, st: saved.append((eid, path, st)),
     )
 
     # Push 50 post-event frames (5s @ 10fps)
-    for _ in range(50):
-        recorder.push_frame("cam_clip", frame)
+    for i in range(20, 70):
+        recorder.push_frame("cam_clip", frame, frame_ts=i * 0.1)
 
     recorder.flush_camera("cam_clip")
     # Wait briefly for async writer if spawned
@@ -131,6 +132,7 @@ def test_clip_recorder_creates_5_to_10_second_clip(tmp_path: Path):
         time.sleep(0.1)
 
     assert len(saved) == 1
+    assert saved[0][2] == "COMPLETED"
     clip_path = Path(saved[0][1])
     assert clip_path.exists()
 
