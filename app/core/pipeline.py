@@ -61,6 +61,7 @@ class CameraWorker:
             self.camera_id,
             self.config.source.type,
             redact_rtsp_credentials(self.config.source.uri),
+            name=self.config.name,
         )
         self._stop_event.clear()
         self.ingestion.start()
@@ -78,7 +79,7 @@ class CameraWorker:
         if self._thread is not None and self._thread.is_alive():
             self._thread.join(timeout=timeout)
         self.clip_recorder.flush_camera(self.camera_id)
-        self.health_registry.update(self.camera_id, status="stopped")
+        self.health_registry.update(self.camera_id, status="stopped", processing_status="stopped")
         logger.info("Stopped camera worker '%s'", self.camera_id)
 
     def get_latest_jpeg(self) -> Optional[bytes]:
@@ -127,7 +128,11 @@ class CameraWorker:
                 )
                 triggers = self.rules_engine.evaluate(tracks)
 
-                annotated = draw_detections(packet.frame, tracks)
+                annotated = draw_detections(
+                    packet.frame,
+                    tracks,
+                    show_trajectories=settings.DEBUG_TRAJECTORIES,
+                )
                 annotated = self.rules_engine.draw_overlays(annotated)
 
                 self.clip_recorder.push_frame(self.camera_id, annotated)
@@ -158,9 +163,11 @@ class CameraWorker:
                     fps = fps_window_frames / elapsed
                     self.health_registry.update(
                         self.camera_id,
+                        processing_status="processing",
                         fps=fps,
                         resolution=res_str,
                         frames_processed=processed_count,
+                        queue_size=self.ingestion.frame_queue.qsize(),
                         line_in_count=in_cnt,
                         line_out_count=out_cnt,
                     )
@@ -169,8 +176,10 @@ class CameraWorker:
                 else:
                     self.health_registry.update(
                         self.camera_id,
+                        processing_status="processing",
                         resolution=res_str,
                         frames_processed=processed_count,
+                        queue_size=self.ingestion.frame_queue.qsize(),
                         line_in_count=in_cnt,
                         line_out_count=out_cnt,
                     )
@@ -179,10 +188,13 @@ class CameraWorker:
             self.health_registry.update(
                 self.camera_id,
                 status="error",
+                processing_status="error",
                 error_message=str(exc),
             )
         finally:
             self.clip_recorder.flush_camera(self.camera_id)
+            if not self._stop_event.is_set():
+                self.health_registry.update(self.camera_id, processing_status="completed")
 
 
 class EngineManager:
@@ -225,9 +237,14 @@ class EngineManager:
                 worker.start()
             else:
                 self.health_registry.register(
-                    config.camera_id, config.source.type, config.source.uri
+                    config.camera_id,
+                    config.source.type,
+                    redact_rtsp_credentials(config.source.uri),
+                    name=config.name,
                 )
-                self.health_registry.update(config.camera_id, status="stopped")
+                self.health_registry.update(
+                    config.camera_id, status="stopped", processing_status="stopped"
+                )
         return config
 
     def remove_camera(self, camera_id: str) -> bool:

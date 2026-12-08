@@ -49,6 +49,7 @@ class CameraIngestionWorker:
         self._thread: Optional[threading.Thread] = None
         self._reader: Optional[VideoFileReader | RTSPStreamReader] = None
         self.finished = False
+        self.dropped_frames = 0
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -74,12 +75,13 @@ class CameraIngestionWorker:
         if self.frame_queue.full():
             try:
                 self.frame_queue.get_nowait()
+                self.dropped_frames += 1
             except queue.Empty:
                 pass
         try:
             self.frame_queue.put_nowait(packet)
         except queue.Full:
-            pass
+            self.dropped_frames += 1
 
     def _run(self) -> None:
         src = self.config.source
@@ -125,7 +127,10 @@ class CameraIngestionWorker:
                 self._push_frame(packet)
                 self.health_registry.update(
                     self.camera_id,
+                    source_fps=reader.source_fps,
                     frames_read=frame_idx,
+                    dropped_frames=self.dropped_frames,
+                    queue_size=self.frame_queue.qsize(),
                     last_frame_timestamp=now.isoformat(),
                 )
                 # Gentle pacing so file ingestion doesn't starve CPU/inference
@@ -191,7 +196,10 @@ class CameraIngestionWorker:
                 self.health_registry.update(
                     self.camera_id,
                     status="connected",
+                    source_fps=reader.source_fps,
                     frames_read=frame_idx,
+                    dropped_frames=self.dropped_frames,
+                    queue_size=self.frame_queue.qsize(),
                     last_frame_timestamp=now.isoformat(),
                     clear_error=True,
                 )

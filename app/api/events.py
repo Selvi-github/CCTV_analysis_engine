@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -58,10 +58,21 @@ def list_events(
 
 
 @router.get("/stats")
-def get_event_stats(request: Request) -> Dict[str, int]:
-    """Return aggregate event counts by type."""
+def get_event_stats(
+    request: Request,
+    camera_id: Optional[str] = Query(default=None),
+    event_type: Optional[str] = Query(default=None),
+    start_time: Optional[datetime] = Query(default=None),
+    end_time: Optional[datetime] = Query(default=None),
+) -> Dict[str, int]:
+    """Return aggregate event counts by type, respecting optional filters."""
     engine = _get_engine(request)
-    return engine.repository.get_event_stats()
+    return engine.repository.get_event_stats(
+        camera_id=camera_id,
+        event_type=event_type,
+        start_time=start_time,
+        end_time=end_time,
+    )
 
 
 @router.get("/export")
@@ -87,3 +98,16 @@ def export_events_json(
         content=payload,
         headers={"Content-Disposition": 'attachment; filename="events.json"'},
     )
+
+
+@router.get("/{event_id}", response_model=EventSchema)
+def get_event_detail(event_id: str, request: Request) -> EventSchema:
+    """Retrieve a single event record by event_id."""
+    engine = _get_engine(request)
+    evt = engine.repository.get_event(event_id)
+    if evt is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Event '{event_id}' not found",
+        )
+    return evt

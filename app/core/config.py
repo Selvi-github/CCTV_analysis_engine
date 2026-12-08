@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     FRAME_SKIP: int = 1
     MIN_BOX_AREA: int = 400  # Ignore tiny noisy detections (< 20x20 px)
     MIN_TRACK_HITS: int = 2  # Track stability check before firing rules
+    DEBUG_TRAJECTORIES: bool = False
 
     # Ingestion & Buffering
     INGESTION_QUEUE_SIZE: int = 30

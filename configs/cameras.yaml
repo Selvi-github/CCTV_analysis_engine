@@ -64,8 +64,8 @@ cameras:
       line_crossing:
         enabled: true
         name: corridor_line
-        start_point: [384, 60]
-        end_point: [384, 400]
+        start_point: [20, 330]
+        end_point: [748, 330]
         min_confidence: 0.35
         target_classes: ["person"]
         cooldown_seconds: 2.0
@@ -105,8 +105,8 @@ cameras:
       line_crossing:
         enabled: true
         name: perimeter_line
-        start_point: [384, 80]
-        end_point: [384, 410]
+        start_point: [20, 300]
+        end_point: [748, 300]
         min_confidence: 0.35
         target_classes: ["person", "car", "truck", "motorcycle", "bicycle"]
         cooldown_seconds: 2.0

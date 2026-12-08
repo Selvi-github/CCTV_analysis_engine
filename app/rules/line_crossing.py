@@ -6,8 +6,11 @@ from datetime import datetime
 from typing import Dict, List, Tuple
 
 from app.core.config import LineCrossingRuleConfig, settings
+from app.core.logging import get_logger
 from app.rules.geometry import RuleTrigger, segments_intersect
 from app.tracking.bytetrack_tracker import TrackedObject
+
+logger = get_logger(__name__)
 
 
 class LineCrossingRule:
@@ -65,6 +68,13 @@ class LineCrossingRule:
                 self.config.start_point,
                 self.config.end_point,
             ):
+                logger.debug(
+                    "LineCrossing[%s] track=%d rejected: side sign changed (%s->%s) outside finite segment",
+                    self.config.name,
+                    obj.track_id,
+                    prev_pos,
+                    obj.position,
+                )
                 continue
 
             # Debounce / prevent duplicate counts when oscillating near the line
@@ -73,6 +83,12 @@ class LineCrossingRule:
                 last_cross is not None
                 and (obj.timestamp - last_cross).total_seconds() < self.config.cooldown_seconds
             ):
+                logger.debug(
+                    "LineCrossing[%s] track=%d rejected: within %.1fs cooldown",
+                    self.config.name,
+                    obj.track_id,
+                    self.config.cooldown_seconds,
+                )
                 continue
 
             self._last_cross_time[obj.track_id] = obj.timestamp
@@ -82,6 +98,17 @@ class LineCrossingRule:
             else:
                 direction = "OUT"
                 self.out_count += 1
+
+            logger.debug(
+                "LineCrossing[%s] track=%d ACCEPTED %s (%s->%s) totals IN=%d OUT=%d",
+                self.config.name,
+                obj.track_id,
+                direction,
+                prev_pos,
+                obj.position,
+                self.in_count,
+                self.out_count,
+            )
 
             triggers.append(
                 RuleTrigger(

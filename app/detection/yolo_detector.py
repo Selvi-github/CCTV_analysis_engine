@@ -150,6 +150,7 @@ def draw_detections(
     frame: np.ndarray,
     items: Sequence,
     color_map: Optional[Dict[str, Tuple[int, int, int]]] = None,
+    show_trajectories: bool = False,
 ) -> np.ndarray:
     """Draw bounding boxes, class labels, confidence scores, and track IDs onto a copy of frame."""
     annotated = frame.copy()
@@ -204,4 +205,11 @@ def draw_detections(
             1,
             cv2.LINE_AA,
         )
+
+        if show_trajectories:
+            traj = getattr(item, "trajectory", None)
+            if traj and len(traj) >= 2:
+                pts = np.array(traj, dtype=np.int32).reshape((-1, 1, 2))
+                cv2.polylines(annotated, [pts], isClosed=False, color=color, thickness=2)
+                cv2.circle(annotated, tuple(traj[-1]), 4, color, -1)
     return annotated

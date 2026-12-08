@@ -3,158 +3,305 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CCTV Analytics Engine — Monitoring Dashboard</title>
+  <title>CCTV Analytics Platform</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --border: #334155;
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #263244;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
       --green: #22c55e;
       --red: #ef4444;
       --amber: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 20px;
-      line-height: 1.5;
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
-    header {
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
     }
-    h1 { font-size: 1.4rem; font-weight: 600; }
-    h2 { font-size: 1.1rem; margin: 22px 0 12px; color: var(--accent); }
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    button, select, input {
-      background: var(--surface);
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 0.76rem; color: var(--muted); }
+    .nav-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .sys-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--text);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot-warn { background: var(--amber); }
+    .dot-err { background: var(--red); }
+    main { padding: 16px 20px; max-width: 1680px; width: 100%; margin: 0 auto; flex: 1; }
+    h2 {
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 18px 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    button, select, input, textarea {
+      background: var(--surface-alt);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 6px;
-      font-size: 0.875rem;
+      font-size: 0.83rem;
+      font-family: inherit;
     }
-    button { cursor: pointer; background: #0284c7; border-color: #0284c7; font-weight: 500; }
-    button:hover { background: #0369a1; }
-    .btn-secondary { background: #334155; border-color: #475569; }
-    .btn-secondary:hover { background: #475569; }
+    button {
+      cursor: pointer;
+      background: var(--primary);
+      border-color: var(--primary);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary { background: var(--surface-alt); border-color: var(--border); }
+    .btn-secondary:hover { background: #293548; }
+    .btn-icon {
+      padding: 4px 7px;
+      font-size: 0.73rem;
+      background: var(--surface-alt);
+      border-color: var(--border);
+      color: var(--text);
+      border-radius: 5px;
+    }
+    .btn-icon:hover { background: #293548; }
+    .btn-danger {
+      padding: 4px 7px;
+      font-size: 0.73rem;
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      border-radius: 5px;
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.28); }
+
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
     }
     .kpi {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 14px;
+      padding: 11px 14px;
     }
-    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
-    .kpi-value { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+    .kpi-label { font-size: 0.71rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.45rem; font-weight: 700; margin-top: 2px; }
+
+    /* Responsive 3 -> 2 -> 1 camera grid */
     .cam-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
     }
+    @media (max-width: 1199px) {
+      .cam-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 767px) {
+      .cam-grid { grid-template-columns: 1fr; }
+    }
+    .cam-grid.has-maximized {
+      grid-template-columns: 1fr;
+    }
+    .cam-card.is-hidden { display: none; }
+    .cam-card.is-maximized .cam-stream {
+      max-height: 68vh;
+    }
+
     .cam-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
       overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .cam-card:fullscreen {
+      background: #020617;
+      padding: 12px;
+      border-radius: 0;
+    }
+    .cam-card:fullscreen .cam-stream {
+      max-height: calc(100vh - 150px);
+      height: 100%;
     }
     .cam-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 14px;
+      gap: 8px;
+      padding: 8px 12px;
       border-bottom: 1px solid var(--border);
-      font-size: 0.9rem;
+      min-height: 48px;
     }
+    .cam-title-wrap { min-width: 0; flex: 1; }
+    .cam-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cam-id { font-size: 0.72rem; color: var(--muted); font-family: monospace; }
+    .cam-badges { display: flex; gap: 5px; align-items: center; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
     .badge {
       display: inline-block;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.68rem;
       font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
     }
-    .badge-ok { background: rgba(34,197,94,0.18); color: var(--green); }
-    .badge-warn { background: rgba(245,158,11,0.18); color: var(--amber); }
-    .badge-err { background: rgba(239,68,68,0.18); color: var(--red); }
-    .badge-info { background: rgba(56,189,248,0.18); color: var(--accent); }
+    .badge-ok { background: rgba(34,197,94,0.16); color: var(--green); }
+    .badge-warn { background: rgba(245,158,11,0.16); color: var(--amber); }
+    .badge-err { background: rgba(239,68,68,0.16); color: var(--red); }
+    .badge-info { background: rgba(56,189,248,0.16); color: var(--accent); }
+    .badge-muted { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+
     .cam-stream {
       width: 100%;
       aspect-ratio: 16 / 9;
+      min-height: 220px;
       background: #020617;
       display: block;
       object-fit: contain;
     }
-    .cam-meta {
-      padding: 10px 14px;
-      font-size: 0.78rem;
+    .cam-primary-bar {
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
       color: var(--muted);
-      display: grid;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .cam-primary-bar strong { color: var(--text); font-weight: 600; }
+
+    .cam-controls-bar {
+      padding: 6px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .cam-btn-group { display: flex; gap: 5px; align-items: center; }
+
+    .cam-details {
+      display: none;
+      padding: 8px 12px 10px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      background: #0d1526;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px 12px;
+      gap: 4px 10px;
     }
-    .cam-meta strong { color: var(--text); }
-    .cam-err {
-      grid-column: 1 / -1;
-      color: var(--red);
-      margin-top: 4px;
-      word-break: break-word;
-    }
+    .cam-details.open { display: grid; }
+    .cam-details strong { color: var(--text); font-weight: 600; }
+    .cam-err { grid-column: 1 / -1; color: #fca5a5; word-break: break-word; }
+
     .filters {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 10px;
       align-items: center;
+      background: var(--surface);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
     }
+    .filters label { font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
     .table-wrap {
       width: 100%;
       overflow-x: auto;
       border-radius: 8px;
       border: 1px solid var(--border);
+      background: var(--surface);
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      background: var(--surface);
-      font-size: 0.84rem;
+      font-size: 0.81rem;
       min-width: 960px;
     }
     th, td {
       text-align: left;
-      padding: 10px 12px;
+      padding: 8px 10px;
       border-bottom: 1px solid var(--border);
       vertical-align: middle;
     }
-    th { background: #0f172a; color: var(--muted); font-weight: 600; }
+    th { background: #0d1526; color: var(--muted); font-weight: 600; font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.03em; }
     .thumb {
-      width: 96px;
-      height: 54px;
+      width: 84px;
+      height: 48px;
       object-fit: cover;
       border-radius: 4px;
       border: 1px solid var(--border);
-      cursor: pointer;
     }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .empty { color: var(--muted); padding: 20px; text-align: center; }
+    .empty { color: var(--muted); padding: 24px; text-align: center; }
 
-    /* Modal for inline video clip playback */
+    /* Modals */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -170,9 +317,12 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      max-width: 780px;
+      max-width: 620px;
       width: 100%;
       overflow: hidden;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
     }
     .modal-header {
       display: flex;
@@ -181,95 +331,222 @@
       padding: 12px 16px;
       border-bottom: 1px solid var(--border);
     }
-    .modal-body { padding: 14px; background: #020617; }
-    .modal-body video { width: 100%; max-height: 70vh; border-radius: 6px; }
+    .modal-body { padding: 16px; overflow-y: auto; }
+    .form-row { margin-bottom: 12px; }
+    .form-row label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .form-row input, .form-row select, .form-row textarea { width: 100%; }
+    .form-error {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      margin-bottom: 12px;
+      display: none;
+    }
+    footer {
+      padding: 10px 20px;
+      border-top: 1px solid var(--border);
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--surface);
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>CCTV Analytics Engine</h1>
-      <div style="font-size:0.8rem;color:var(--muted);">Real-time Detection, ByteTrack &amp; Rule Monitoring</div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>CCTV Analytics Platform</h1>
+        <div class="brand-sub">Intelligent Multi-Camera Monitoring</div>
+      </div>
     </div>
-    <div class="controls">
-      <button onclick="refreshAll()">Refresh Now</button>
-      <a href="/events/export" download="events.json"><button type="button">Export JSON</button></a>
-      <a href="/docs" target="_blank"><button type="button" class="btn-secondary">API Docs</button></a>
+    <div class="nav-actions">
+      <span class="sys-pill" id="sys-status-pill" title="Backend API service status">
+        <span class="dot" id="sys-status-dot"></span>
+        <span id="sys-status-text">Service Online</span>
+      </span>
+      <button type="button" onclick="openAddModal()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Camera
+      </button>
+      <button type="button" class="btn-secondary" onclick="refreshAll()">Refresh</button>
+      <a href="/events/export" download="events.json"><button type="button" class="btn-secondary">Export Events</button></a>
     </div>
   </header>
 
-  <section class="kpi-grid">
-    <div class="kpi"><div class="kpi-label">Total Cameras</div><div class="kpi-value" id="kpi-total-cam">0</div></div>
-    <div class="kpi"><div class="kpi-label">Active Cameras</div><div class="kpi-value" style="color:var(--green)" id="kpi-active-cam">0</div></div>
-    <div class="kpi"><div class="kpi-label">Disconnected</div><div class="kpi-value" style="color:var(--red)" id="kpi-disc-cam">0</div></div>
-    <div class="kpi"><div class="kpi-label">Total Events</div><div class="kpi-value" id="kpi-total-evt">0</div></div>
-    <div class="kpi"><div class="kpi-label">Intrusions</div><div class="kpi-value" style="color:var(--red)" id="kpi-intrusion">0</div></div>
-    <div class="kpi"><div class="kpi-label">Line Crossings</div><div class="kpi-value" style="color:var(--accent)" id="kpi-line">0</div></div>
-    <div class="kpi"><div class="kpi-label">Loitering Alerts</div><div class="kpi-value" style="color:var(--amber)" id="kpi-loiter">0</div></div>
-  </section>
+  <main>
+    <section class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Total Cameras</div><div class="kpi-value" id="kpi-total-cam">0</div></div>
+      <div class="kpi"><div class="kpi-label">Active Cameras</div><div class="kpi-value" style="color:var(--green)" id="kpi-active-cam">0</div></div>
+      <div class="kpi"><div class="kpi-label">Disconnected</div><div class="kpi-value" style="color:var(--red)" id="kpi-disc-cam">0</div></div>
+      <div class="kpi"><div class="kpi-label">Total Events</div><div class="kpi-value" id="kpi-total-evt">0</div></div>
+      <div class="kpi"><div class="kpi-label">Intrusions</div><div class="kpi-value" style="color:var(--red)" id="kpi-intrusion">0</div></div>
+      <div class="kpi"><div class="kpi-label">Line Crossings</div><div class="kpi-value" style="color:var(--accent)" id="kpi-line">0</div></div>
+      <div class="kpi"><div class="kpi-label">Loitering Alerts</div><div class="kpi-value" style="color:var(--amber)" id="kpi-loiter">0</div></div>
+    </section>
 
-  <h2>Camera Monitoring</h2>
-  <section class="cam-grid" id="camera-grid">
-    <div class="empty">Loading cameras...</div>
-  </section>
+    <h2>
+      <span>Camera Monitoring</span>
+      <span style="font-size:0.75rem;font-weight:400;text-transform:none;" id="cam-summary-text"></span>
+    </h2>
+    <section class="cam-grid" id="camera-grid">
+      <div class="empty">Loading cameras...</div>
+    </section>
 
-  <h2>Event Log</h2>
-  <div class="filters">
-    <select id="filter-camera" onchange="loadEvents()">
-      <option value="">All Cameras</option>
-    </select>
-    <select id="filter-type" onchange="loadEvents()">
-      <option value="">All Event Types</option>
-      <option value="ZONE_INTRUSION">ZONE_INTRUSION</option>
-      <option value="LINE_CROSSING">LINE_CROSSING</option>
-      <option value="LOITERING">LOITERING</option>
-    </select>
-    <label style="font-size:0.8rem;color:var(--muted);">From:
-      <input type="datetime-local" id="filter-start" onchange="loadEvents()" />
-    </label>
-    <label style="font-size:0.8rem;color:var(--muted);">To:
-      <input type="datetime-local" id="filter-end" onchange="loadEvents()" />
-    </label>
-    <button type="button" class="btn-secondary" onclick="clearFilters()">Clear Filters</button>
-  </div>
+    <h2>Event Log</h2>
+    <div class="filters">
+      <select id="filter-camera" onchange="onFilterChange()" aria-label="Filter by camera">
+        <option value="">All Cameras</option>
+      </select>
+      <select id="filter-type" onchange="onFilterChange()" aria-label="Filter by event type">
+        <option value="">All Event Types</option>
+        <option value="ZONE_INTRUSION">ZONE_INTRUSION</option>
+        <option value="LINE_CROSSING">LINE_CROSSING</option>
+        <option value="LOITERING">LOITERING</option>
+      </select>
+      <label>From (IST): <input type="datetime-local" id="filter-start" onchange="onFilterChange()" /></label>
+      <label>To (IST): <input type="datetime-local" id="filter-end" onchange="onFilterChange()" /></label>
+      <button type="button" class="btn-secondary" onclick="clearFilters()">Clear Filters</button>
+    </div>
 
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Event ID</th>
-          <th>Type</th>
-          <th>Camera</th>
-          <th>Track</th>
-          <th>Class</th>
-          <th>Confidence</th>
-          <th>Zone / Line</th>
-          <th>Details</th>
-          <th>Timestamp</th>
-          <th>Snapshot</th>
-          <th>Clip</th>
-        </tr>
-      </thead>
-      <tbody id="events-body">
-        <tr><td colspan="11" class="empty">Loading events...</td></tr>
-      </tbody>
-    </table>
-  </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Event ID</th>
+            <th>Type</th>
+            <th>Camera</th>
+            <th>Track</th>
+            <th>Class</th>
+            <th>Confidence</th>
+            <th>Zone / Line</th>
+            <th>Details</th>
+            <th>Timestamp (IST)</th>
+            <th>Snapshot</th>
+            <th>Clip</th>
+          </tr>
+        </thead>
+        <tbody id="events-body">
+          <tr><td colspan="11" class="empty">Loading events...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
 
+  <footer>
+    <span>CCTV Analytics Platform</span>
+    <span>Display Timezone: Asia/Kolkata (IST)</span>
+  </footer>
+
+  <!-- Video Clip Playback Modal -->
   <div class="modal-backdrop" id="clip-modal" onclick="if(event.target===this) closeClipModal()">
-    <div class="modal-box">
+    <div class="modal-box" style="max-width:780px;">
       <div class="modal-header">
         <strong id="clip-modal-title">Intrusion Clip</strong>
         <button type="button" class="btn-secondary" onclick="closeClipModal()">Close</button>
       </div>
+      <div class="modal-body" style="background:#020617;">
+        <video id="clip-video" controls autoplay style="width:100%;max-height:70vh;border-radius:6px;"></video>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Camera Modal -->
+  <div class="modal-backdrop" id="add-modal" onclick="if(event.target===this) closeAddModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong>Add Camera Source</strong>
+        <button type="button" class="btn-secondary" onclick="closeAddModal()">Close</button>
+      </div>
       <div class="modal-body">
-        <video id="clip-video" controls autoplay></video>
+        <div class="form-error" id="add-error"></div>
+        <form id="add-camera-form" onsubmit="submitAddCamera(event)">
+          <div class="form-row">
+            <label for="cam-name">Camera Name</label>
+            <input type="text" id="cam-name" required placeholder="e.g. Warehouse Gate 2" />
+          </div>
+          <div class="form-row">
+            <label for="cam-id">Camera ID (optional — auto-generated if blank)</label>
+            <input type="text" id="cam-id" pattern="^[a-zA-Z0-9_-]*$" placeholder="e.g. camera_04" />
+          </div>
+          <div class="form-row">
+            <label for="cam-source-type">Source Type</label>
+            <select id="cam-source-type" onchange="toggleSourceFields()">
+              <option value="upload">Upload Video (Prerecorded MP4 / AVI / MOV)</option>
+              <option value="rtsp">RTSP Stream (Live / Simulated CCTV)</option>
+            </select>
+          </div>
+
+          <div id="upload-fields">
+            <div class="form-row">
+              <label for="cam-file">Video File (.mp4, .avi, .mov, .mkv — max 200 MB)</label>
+              <input type="file" id="cam-file" accept=".mp4,.avi,.mov,.mkv,video/*" />
+            </div>
+            <div class="form-row" style="display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" id="cam-loop" checked style="width:auto;" />
+              <label for="cam-loop" style="margin:0;">Loop prerecorded video continuously</label>
+            </div>
+          </div>
+
+          <div id="rtsp-fields" style="display:none;">
+            <div class="form-row">
+              <label for="cam-rtsp-url">RTSP URL</label>
+              <input type="text" id="cam-rtsp-url" placeholder="rtsp://localhost:8554/cam01" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="cam-conf">Detection Confidence Threshold (0.10 – 0.95)</label>
+            <input type="number" id="cam-conf" min="0.1" max="0.95" step="0.05" value="0.35" />
+          </div>
+
+          <div class="form-row">
+            <label for="cam-rules">Optional Rules JSON (leave blank for detection + tracking only)</label>
+            <textarea id="cam-rules" rows="3" placeholder='{"zone_intrusion":{"enabled":true,"name":"zone_1","polygon":[[100,100],[500,100],[500,400],[100,400]]}}'></textarea>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" class="btn-secondary" onclick="closeAddModal()">Cancel</button>
+            <button type="submit" id="add-submit-btn">Create &amp; Start Camera</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
 
   <script>
     let renderedCameraIds = "";
+    let maximizedCameraId = null;
+    const expandedDetails = new Set();
+
+    const istFormatter = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "short",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    });
+    const istTimeOnly = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    });
 
     function escapeHtml(str) {
       if (str === null || str === undefined) return "";
@@ -281,36 +558,166 @@
         .replace(/'/g, "&#39;");
     }
 
-    function statusBadge(status) {
-      const safe = escapeHtml(status);
-      if (status === "connected" || status === "completed") return `<span class="badge badge-ok">${safe}</span>`;
-      if (status === "reconnecting" || status === "connecting" || status === "initializing") return `<span class="badge badge-warn">${safe}</span>`;
-      return `<span class="badge badge-err">${safe}</span>`;
-    }
-
-    function formatTime(isoStr) {
+    function formatIST(isoStr, timeOnly = false) {
       if (!isoStr) return "-";
-      return new Date(isoStr).toLocaleString();
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return escapeHtml(isoStr);
+      return (timeOnly ? istTimeOnly : istFormatter).format(d);
     }
 
-    function renderCamMeta(c) {
+    function formatCameraStatus(c) {
+      if (c.status === "connected") {
+        return { text: c.processing_status === "processing" ? "Connected / Processing" : "Connected", cls: "badge-ok" };
+      }
+      if (c.status === "completed") return { text: "End of File", cls: "badge-muted" };
+      if (c.status === "reconnecting") return { text: "Reconnecting", cls: "badge-warn" };
+      if (c.status === "connecting" || c.status === "initializing") return { text: "Connecting", cls: "badge-warn" };
+      if (c.status === "disconnected") return { text: "Disconnected", cls: "badge-err" };
+      if (c.status === "error") return { text: "Error", cls: "badge-err" };
+      return { text: escapeHtml(c.status), cls: "badge-muted" };
+    }
+
+    function statusBadge(c) {
+      const st = formatCameraStatus(c);
+      return `<span class="badge ${st.cls}">${escapeHtml(st.text)}</span>`;
+    }
+
+    function sourceBadge(c) {
+      if (c.source_type === "rtsp") return `<span class="badge badge-info">LIVE RTSP</span>`;
+      if (c.source_uri && c.source_uri.includes("videos/uploads/")) {
+        return `<span class="badge badge-muted">UPLOADED VIDEO</span>`;
+      }
+      return `<span class="badge badge-muted">PRERECORDED VIDEO</span>`;
+    }
+
+    function renderPrimaryBar(c) {
       return `
-        <span>FPS: <strong>${c.fps.toFixed(1)}</strong></span>
-        <span>Res: <strong>${escapeHtml(c.resolution || "-")}</strong></span>
-        <span>Line IN/OUT: <strong>${c.line_in_count ?? 0} / ${c.line_out_count ?? 0}</strong></span>
+        <span>Infer: <strong>${c.fps.toFixed(1)} FPS</strong></span>
+        <span>IN: <strong>${c.line_in_count ?? 0}</strong> / OUT: <strong>${c.line_out_count ?? 0}</strong></span>
+        <span>Last Frame: <strong>${formatIST(c.last_frame_timestamp, true)}</strong></span>
+      `;
+    }
+
+    function renderDetailsPanel(c) {
+      return `
+        <span>Source FPS: <strong>${(c.source_fps || 0).toFixed(1)}</strong></span>
+        <span>Resolution: <strong>${escapeHtml(c.resolution || "-")}</strong></span>
+        <span>Queue Size: <strong>${c.queue_size ?? 0}</strong></span>
+        <span>Dropped Frames: <strong>${c.dropped_frames ?? 0}</strong></span>
+        <span>Processed: <strong>${c.frames_processed}</strong></span>
         <span>Reconnects: <strong>${c.reconnect_count ?? 0}</strong></span>
-        <span>Frames: <strong>${c.frames_processed}</strong></span>
-        <span>Last Frame: <strong>${c.last_frame_timestamp ? new Date(c.last_frame_timestamp).toLocaleTimeString() : "-"}</strong></span>
+        <span>Pipeline: <strong>${escapeHtml(c.processing_status || "idle")}</strong></span>
+        <span>Frames Read: <strong>${c.frames_read ?? 0}</strong></span>
         ${c.error_message ? `<span class="cam-err">Error: ${escapeHtml(c.error_message)}</span>` : ""}
       `;
     }
 
+    function toggleDetails(cameraId) {
+      const panel = document.getElementById(`cam-details-${cameraId}`);
+      const btn = document.getElementById(`cam-details-btn-${cameraId}`);
+      if (!panel || !btn) return;
+      if (expandedDetails.has(cameraId)) {
+        expandedDetails.delete(cameraId);
+        panel.classList.remove("open");
+        btn.textContent = "Camera Details";
+        btn.setAttribute("aria-expanded", "false");
+      } else {
+        expandedDetails.add(cameraId);
+        panel.classList.add("open");
+        btn.textContent = "Hide Details";
+        btn.setAttribute("aria-expanded", "true");
+      }
+    }
+
+    function applyMaximizeLayout() {
+      const grid = document.getElementById("camera-grid");
+      const cards = grid.querySelectorAll(".cam-card");
+      if (maximizedCameraId) {
+        grid.classList.add("has-maximized");
+        cards.forEach(card => {
+          const cid = card.getAttribute("data-camera-id");
+          const maxBtn = document.getElementById(`cam-max-btn-${cid}`);
+          if (cid === maximizedCameraId) {
+            card.classList.remove("is-hidden");
+            card.classList.add("is-maximized");
+            if (maxBtn) maxBtn.textContent = "Restore";
+          } else {
+            card.classList.add("is-hidden");
+            card.classList.remove("is-maximized");
+          }
+        });
+      } else {
+        grid.classList.remove("has-maximized");
+        cards.forEach(card => {
+          const cid = card.getAttribute("data-camera-id");
+          const maxBtn = document.getElementById(`cam-max-btn-${cid}`);
+          card.classList.remove("is-hidden", "is-maximized");
+          if (maxBtn) maxBtn.textContent = "Maximize";
+        });
+      }
+    }
+
+    function toggleMaximize(cameraId) {
+      maximizedCameraId = (maximizedCameraId === cameraId) ? null : cameraId;
+      applyMaximizeLayout();
+    }
+
+    function toggleFullscreen(cameraId) {
+      const card = document.getElementById(`cam-card-${cameraId}`);
+      if (!card) return;
+      if (document.fullscreenElement === card) {
+        document.exitFullscreen().catch(() => {});
+      } else if (card.requestFullscreen) {
+        card.requestFullscreen().catch(() => {});
+      }
+    }
+
+    async function restartCamera(cameraId) {
+      const res = await fetch(`/cameras/${encodeURIComponent(cameraId)}/restart`, { method: "POST" });
+      if (res.ok) {
+        renderedCameraIds = "";
+        await refreshAll();
+      }
+    }
+
+    async function removeCamera(cameraId) {
+      if (!confirm(`Remove camera '${cameraId}' and stop its worker?`)) return;
+      const res = await fetch(`/cameras/${encodeURIComponent(cameraId)}`, { method: "DELETE" });
+      if (res.ok) {
+        if (maximizedCameraId === cameraId) maximizedCameraId = null;
+        expandedDetails.delete(cameraId);
+        renderedCameraIds = "";
+        await refreshAll();
+      }
+    }
+
     async function loadHealth() {
-      const res = await fetch("/health");
-      const data = await res.json();
+      const sysDot = document.getElementById("sys-status-dot");
+      const sysText = document.getElementById("sys-status-text");
+      let data;
+      try {
+        const res = await fetch("/health");
+        if (!res.ok) throw new Error("API error");
+        data = await res.json();
+      } catch (err) {
+        sysDot.className = "dot dot-err";
+        sysText.textContent = "Service Unreachable";
+        return;
+      }
+
+      if (data.disconnected_cameras > 0) {
+        sysDot.className = "dot dot-warn";
+        sysText.textContent = `Service Online (${data.disconnected_cameras} camera alert)`;
+      } else {
+        sysDot.className = "dot";
+        sysText.textContent = "Service Online";
+      }
+
       document.getElementById("kpi-total-cam").textContent = data.total_cameras;
       document.getElementById("kpi-active-cam").textContent = data.active_cameras;
       document.getElementById("kpi-disc-cam").textContent = data.disconnected_cameras;
+      document.getElementById("cam-summary-text").textContent =
+        `${data.active_cameras} active / ${data.disconnected_cameras} disconnected / ${data.total_cameras} total`;
 
       const grid = document.getElementById("camera-grid");
       const camSelect = document.getElementById("filter-camera");
@@ -318,45 +725,89 @@
 
       if (!data.cameras.length) {
         renderedCameraIds = "";
-        grid.innerHTML = `<div class="empty">No cameras configured. Use POST /cameras or configs/cameras.yaml.</div>`;
+        maximizedCameraId = null;
+        grid.innerHTML = `<div class="empty">No cameras configured. Click "Add Camera" to upload a video or connect an RTSP stream.</div>`;
         return;
       }
 
       const idsKey = data.cameras.map(c => c.camera_id).join(",");
       if (idsKey !== renderedCameraIds) {
         renderedCameraIds = idsKey;
+        if (maximizedCameraId && !data.cameras.some(c => c.camera_id === maximizedCameraId)) {
+          maximizedCameraId = null;
+        }
         camSelect.innerHTML = `<option value="">All Cameras</option>` +
           data.cameras.map(c => `<option value="${escapeHtml(c.camera_id)}">${escapeHtml(c.camera_id)}</option>`).join("");
         camSelect.value = prevSelected;
 
         grid.innerHTML = data.cameras.map(c => {
           const cid = escapeHtml(c.camera_id);
+          const cname = escapeHtml(c.name || c.camera_id);
+          const isOpen = expandedDetails.has(c.camera_id);
           return `
-          <div class="cam-card" id="cam-card-${cid}">
+          <div class="cam-card" id="cam-card-${cid}" data-camera-id="${cid}">
             <div class="cam-header">
-              <strong>${cid} <span style="color:var(--muted);font-weight:400;font-size:0.78rem;">(${escapeHtml(c.source_type.toUpperCase())})</span></strong>
-              <span id="cam-badge-${cid}">${statusBadge(c.status)}</span>
+              <div class="cam-title-wrap">
+                <div class="cam-title" title="${cname}">${cname}</div>
+                <div class="cam-id">${cid}</div>
+              </div>
+              <div class="cam-badges">
+                ${sourceBadge(c)}
+                <span id="cam-badge-${cid}">${statusBadge(c)}</span>
+              </div>
             </div>
             <img class="cam-stream" src="/cameras/${encodeURIComponent(c.camera_id)}/stream" alt="Stream ${cid}" />
-            <div class="cam-meta" id="cam-meta-${cid}">
-              ${renderCamMeta(c)}
+            <div class="cam-primary-bar" id="cam-primary-${cid}">
+              ${renderPrimaryBar(c)}
+            </div>
+            <div class="cam-controls-bar">
+              <button type="button" class="btn-icon" id="cam-details-btn-${cid}" aria-expanded="${isOpen}" onclick="toggleDetails('${cid}')" title="Toggle detailed camera diagnostics">
+                ${isOpen ? "Hide Details" : "Camera Details"}
+              </button>
+              <div class="cam-btn-group">
+                <button type="button" class="btn-icon" id="cam-max-btn-${cid}" onclick="toggleMaximize('${cid}')" title="Maximize or restore camera view">Maximize</button>
+                <button type="button" class="btn-icon" onclick="toggleFullscreen('${cid}')" title="Open camera in browser fullscreen (Esc to exit)">Fullscreen</button>
+                <button type="button" class="btn-icon" onclick="restartCamera('${cid}')" title="Restart camera worker">Restart</button>
+                <button type="button" class="btn-danger" onclick="removeCamera('${cid}')" title="Stop worker and remove camera">Remove</button>
+              </div>
+            </div>
+            <div class="cam-details ${isOpen ? "open" : ""}" id="cam-details-${cid}">
+              ${renderDetailsPanel(c)}
             </div>
           </div>
         `;
         }).join("");
+        applyMaximizeLayout();
       } else {
-        // Update live health fields without interrupting MJPEG <img> stream
         for (const c of data.cameras) {
           const badgeEl = document.getElementById(`cam-badge-${c.camera_id}`);
-          const metaEl = document.getElementById(`cam-meta-${c.camera_id}`);
-          if (badgeEl) badgeEl.innerHTML = statusBadge(c.status);
-          if (metaEl) metaEl.innerHTML = renderCamMeta(c);
+          const primaryEl = document.getElementById(`cam-primary-${c.camera_id}`);
+          const detailsEl = document.getElementById(`cam-details-${c.camera_id}`);
+          if (badgeEl) badgeEl.innerHTML = statusBadge(c);
+          if (primaryEl) primaryEl.innerHTML = renderPrimaryBar(c);
+          if (detailsEl) detailsEl.innerHTML = renderDetailsPanel(c);
         }
       }
     }
 
+    function buildFilterParams(includeLimit = false) {
+      const cam = document.getElementById("filter-camera").value;
+      const typ = document.getElementById("filter-type").value;
+      const startVal = document.getElementById("filter-start").value;
+      const endVal = document.getElementById("filter-end").value;
+
+      const params = new URLSearchParams();
+      if (includeLimit) params.set("limit", "50");
+      if (cam) params.set("camera_id", cam);
+      if (typ) params.set("event_type", typ);
+      if (startVal) params.set("start_time", new Date(startVal).toISOString());
+      if (endVal) params.set("end_time", new Date(endVal).toISOString());
+      return params;
+    }
+
     async function loadStats() {
-      const res = await fetch("/events/stats");
+      const params = buildFilterParams(false);
+      const res = await fetch("/events/stats?" + params.toString());
       const stats = await res.json();
       document.getElementById("kpi-total-evt").textContent = stats.total;
       document.getElementById("kpi-intrusion").textContent = stats.ZONE_INTRUSION;
@@ -367,11 +818,11 @@
     function formatDetails(e) {
       const m = e.metadata || {};
       if (e.event_type === "LINE_CROSSING") {
-        const dir = m.direction || "-";
+        const dir = escapeHtml(m.direction || "-");
         return `<span class="badge badge-info">${dir}</span> IN:${m.in_count ?? 0} OUT:${m.out_count ?? 0}`;
       }
       if (e.event_type === "LOITERING") {
-        return `<span class="badge badge-warn">${m.dwell_seconds ?? "-"}s / ${m.threshold_seconds ?? "-"}s</span>`;
+        return `<span class="badge badge-warn">${escapeHtml(m.dwell_seconds ?? "-")}s / ${escapeHtml(m.threshold_seconds ?? "-")}s</span>`;
       }
       if (e.event_type === "ZONE_INTRUSION") {
         return `<span class="badge badge-err">Zone Entry</span>`;
@@ -395,26 +846,100 @@
       modal.classList.remove("open");
     }
 
+    function openAddModal() {
+      document.getElementById("add-error").style.display = "none";
+      document.getElementById("add-modal").classList.add("open");
+    }
+
+    function closeAddModal() {
+      document.getElementById("add-modal").classList.remove("open");
+    }
+
+    function toggleSourceFields() {
+      const st = document.getElementById("cam-source-type").value;
+      document.getElementById("upload-fields").style.display = st === "upload" ? "block" : "none";
+      document.getElementById("rtsp-fields").style.display = st === "rtsp" ? "block" : "none";
+    }
+
+    async function submitAddCamera(ev) {
+      ev.preventDefault();
+      const errBox = document.getElementById("add-error");
+      const btn = document.getElementById("add-submit-btn");
+      errBox.style.display = "none";
+      btn.disabled = true;
+
+      try {
+        const name = document.getElementById("cam-name").value.trim();
+        const cid = document.getElementById("cam-id").value.trim();
+        const st = document.getElementById("cam-source-type").value;
+        const conf = parseFloat(document.getElementById("cam-conf").value || "0.35");
+        const rulesText = document.getElementById("cam-rules").value.trim();
+
+        let res;
+        if (st === "upload") {
+          const fileInput = document.getElementById("cam-file");
+          if (!fileInput.files || !fileInput.files.length) {
+            throw new Error("Please select a video file to upload.");
+          }
+          const fd = new FormData();
+          fd.append("file", fileInput.files[0]);
+          fd.append("camera_name", name);
+          if (cid) fd.append("camera_id", cid);
+          fd.append("loop_file", document.getElementById("cam-loop").checked ? "true" : "false");
+          fd.append("confidence_threshold", String(conf));
+          if (rulesText) fd.append("rules_json", rulesText);
+          res = await fetch("/cameras/upload", { method: "POST", body: fd });
+        } else {
+          const rtspUrl = document.getElementById("cam-rtsp-url").value.trim();
+          if (!rtspUrl) throw new Error("Please enter an RTSP URL.");
+          const finalCid = cid || ("cam_" + Math.random().toString(36).slice(2, 8));
+          const payload = {
+            camera_id: finalCid,
+            name: name,
+            enabled: true,
+            source: { type: "rtsp", uri: rtspUrl },
+            confidence_threshold: conf,
+            rules: rulesText ? JSON.parse(rulesText) : {},
+          };
+          res = await fetch("/cameras", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        }
+
+        const body = await res.json();
+        if (!res.ok) {
+          throw new Error(body.detail || "Failed to add camera");
+        }
+        document.getElementById("add-camera-form").reset();
+        toggleSourceFields();
+        closeAddModal();
+        renderedCameraIds = "";
+        await refreshAll();
+      } catch (err) {
+        errBox.textContent = err.message || String(err);
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     function clearFilters() {
       document.getElementById("filter-camera").value = "";
       document.getElementById("filter-type").value = "";
       document.getElementById("filter-start").value = "";
       document.getElementById("filter-end").value = "";
+      onFilterChange();
+    }
+
+    function onFilterChange() {
+      loadStats();
       loadEvents();
     }
 
     async function loadEvents() {
-      const cam = document.getElementById("filter-camera").value;
-      const typ = document.getElementById("filter-type").value;
-      const startVal = document.getElementById("filter-start").value;
-      const endVal = document.getElementById("filter-end").value;
-
-      const params = new URLSearchParams({ limit: "50" });
-      if (cam) params.set("camera_id", cam);
-      if (typ) params.set("event_type", typ);
-      if (startVal) params.set("start_time", new Date(startVal).toISOString());
-      if (endVal) params.set("end_time", new Date(endVal).toISOString());
-
+      const params = buildFilterParams(true);
       const res = await fetch("/events?" + params.toString());
       const data = await res.json();
       const tbody = document.getElementById("events-body");
@@ -429,7 +954,7 @@
         const clipUrl = e.clip_path ? "/" + encodeURI(e.clip_path.replace(/^\/+/, "")) : "";
         let clipCell = `<span style="color:var(--muted);">N/A</span>`;
         if (clipUrl) {
-          clipCell = `<button type="button" style="padding:4px 8px;font-size:0.78rem;" onclick="openClipModal('${escapeHtml(clipUrl)}', '${escapeHtml(e.event_id)}')">Play Clip</button>`;
+          clipCell = `<button type="button" style="padding:4px 8px;font-size:0.75rem;" onclick="openClipModal('${escapeHtml(clipUrl)}', '${escapeHtml(e.event_id)}')">Play Clip</button>`;
         } else if (e.clip_status === "INCOMPLETE") {
           clipCell = `<span class="badge badge-warn" title="Stream ended before 5s of footage was available">Incomplete (&lt;5s)</span>`;
         } else if (e.clip_status === "FAILED") {
@@ -448,7 +973,7 @@
             <td>${(e.confidence * 100).toFixed(1)}%</td>
             <td>${escapeHtml(e.zone_or_line)}</td>
             <td>${formatDetails(e)}</td>
-            <td>${escapeHtml(formatTime(e.timestamp))}</td>
+            <td>${escapeHtml(formatIST(e.timestamp))}</td>
             <td>${snapUrl ? `<a href="${snapUrl}" target="_blank"><img class="thumb" src="${snapUrl}" alt="snapshot" /></a>` : "-"}</td>
             <td>${clipCell}</td>
           </tr>

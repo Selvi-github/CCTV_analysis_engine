@@ -13,14 +13,19 @@ class CameraHealth(BaseModel):
     """Health snapshot for an individual camera worker."""
 
     camera_id: str
+    name: Optional[str] = None
     source_type: str
     source_uri: str
     status: str = "initializing"  # initializing, connected, reconnecting, disconnected, completed, error, stopped
+    processing_status: str = "idle"  # idle, processing, completed, stopped, error
     fps: float = 0.0
+    source_fps: float = 0.0
     resolution: Optional[str] = None
     last_frame_timestamp: Optional[str] = None
     frames_read: int = 0
     frames_processed: int = 0
+    dropped_frames: int = 0
+    queue_size: int = 0
     reconnect_count: int = 0
     line_in_count: int = 0
     line_out_count: int = 0
@@ -39,13 +44,21 @@ class HealthRegistry:
     def _now_iso() -> str:
         return datetime.now(timezone.utc).isoformat()
 
-    def register(self, camera_id: str, source_type: str, source_uri: str) -> None:
+    def register(
+        self,
+        camera_id: str,
+        source_type: str,
+        source_uri: str,
+        name: Optional[str] = None,
+    ) -> None:
         with self._lock:
             self._cameras[camera_id] = CameraHealth(
                 camera_id=camera_id,
+                name=name,
                 source_type=source_type,
                 source_uri=source_uri,
                 status="initializing",
+                processing_status="idle",
                 updated_at=self._now_iso(),
             )
 
@@ -58,11 +71,15 @@ class HealthRegistry:
         camera_id: str,
         *,
         status: Optional[str] = None,
+        processing_status: Optional[str] = None,
         fps: Optional[float] = None,
+        source_fps: Optional[float] = None,
         resolution: Optional[str] = None,
         last_frame_timestamp: Optional[str] = None,
         frames_read: Optional[int] = None,
         frames_processed: Optional[int] = None,
+        dropped_frames: Optional[int] = None,
+        queue_size: Optional[int] = None,
         reconnect_count: Optional[int] = None,
         line_in_count: Optional[int] = None,
         line_out_count: Optional[int] = None,
@@ -75,8 +92,12 @@ class HealthRegistry:
                 return
             if status is not None:
                 cam.status = status
+            if processing_status is not None:
+                cam.processing_status = processing_status
             if fps is not None:
                 cam.fps = round(fps, 2)
+            if source_fps is not None:
+                cam.source_fps = round(source_fps, 2)
             if resolution is not None:
                 cam.resolution = resolution
             if last_frame_timestamp is not None:
@@ -85,6 +106,10 @@ class HealthRegistry:
                 cam.frames_read = frames_read
             if frames_processed is not None:
                 cam.frames_processed = frames_processed
+            if dropped_frames is not None:
+                cam.dropped_frames = dropped_frames
+            if queue_size is not None:
+                cam.queue_size = queue_size
             if reconnect_count is not None:
                 cam.reconnect_count = reconnect_count
             if line_in_count is not None:

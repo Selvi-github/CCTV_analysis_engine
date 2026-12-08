@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -24,6 +24,7 @@ class EventSchema(BaseModel):
     track_id: int
     object_class: str
     timestamp: str
+    created_at: Optional[str] = None
     zone_or_line: str
     confidence: float
     bbox: List[int]
@@ -33,14 +34,24 @@ class EventSchema(BaseModel):
     metadata: Dict[str, Any] = {}
 
 
+def _ensure_utc(dt: datetime) -> datetime:
+    """Attach UTC tzinfo when SQLite returns naive datetimes, or convert aware ones to UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 def record_to_schema(rec: EventRecord) -> EventSchema:
+    ts_str = _ensure_utc(rec.timestamp).isoformat() if isinstance(rec.timestamp, datetime) else str(rec.timestamp)
+    created_str = _ensure_utc(rec.created_at).isoformat() if isinstance(rec.created_at, datetime) else None
     return EventSchema(
         event_id=rec.event_id,
         camera_id=rec.camera_id,
         event_type=rec.event_type,
         track_id=rec.track_id,
         object_class=rec.object_class,
-        timestamp=rec.timestamp.isoformat() if isinstance(rec.timestamp, datetime) else str(rec.timestamp),
+        timestamp=ts_str,
+        created_at=created_str,
         zone_or_line=rec.zone_or_line,
         confidence=round(float(rec.confidence), 4),
         bbox=json.loads(rec.bbox_json),
@@ -129,7 +140,7 @@ class AnalyticsRepository:
                 event_type=event_type,
                 track_id=track_id,
                 object_class=object_class,
-                timestamp=timestamp,
+                timestamp=_ensure_utc(timestamp),
                 zone_or_line=zone_or_line,
                 confidence=float(confidence),
                 bbox_json=json.dumps([int(x) for x in bbox]),
@@ -159,6 +170,11 @@ class AnalyticsRepository:
     def update_event_clip_path(self, event_id: str, clip_path: str) -> None:
         self.update_event_clip(event_id, clip_path, "COMPLETED")
 
+    def get_event(self, event_id: str) -> Optional[EventSchema]:
+        with self._session_factory() as db:
+            rec = db.get(EventRecord, event_id)
+            return record_to_schema(rec) if rec is not None else None
+
     def list_events(
         self,
         *,
@@ -176,9 +192,9 @@ class AnalyticsRepository:
             if event_type:
                 query = query.filter(EventRecord.event_type == event_type)
             if start_time:
-                query = query.filter(EventRecord.timestamp >= start_time)
+                query = query.filter(EventRecord.timestamp >= _ensure_utc(start_time))
             if end_time:
-                query = query.filter(EventRecord.timestamp <= end_time)
+                query = query.filter(EventRecord.timestamp <= _ensure_utc(end_time))
 
             total = query.count()
             rows = (
@@ -189,15 +205,27 @@ class AnalyticsRepository:
             )
             return [record_to_schema(r) for r in rows], total
 
-    def get_event_stats(self) -> Dict[str, int]:
+    def get_event_stats(
+        self,
+        *,
+        camera_id: Optional[str] = None,
+        event_type: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+    ) -> Dict[str, int]:
         with self._session_factory() as db:
-            total = db.query(func.count(EventRecord.event_id)).scalar() or 0
-            rows = (
-                db.query(EventRecord.event_type, func.count(EventRecord.event_id))
-                .group_by(EventRecord.event_type)
-                .all()
-            )
+            query = db.query(EventRecord.event_type, func.count(EventRecord.event_id))
+            if camera_id:
+                query = query.filter(EventRecord.camera_id == camera_id)
+            if event_type:
+                query = query.filter(EventRecord.event_type == event_type)
+            if start_time:
+                query = query.filter(EventRecord.timestamp >= _ensure_utc(start_time))
+            if end_time:
+                query = query.filter(EventRecord.timestamp <= _ensure_utc(end_time))
+            rows = query.group_by(EventRecord.event_type).all()
             counts = {etype: int(cnt) for etype, cnt in rows}
+            total = sum(counts.values())
             return {
                 "total": int(total),
                 "ZONE_INTRUSION": counts.get("ZONE_INTRUSION", 0),
