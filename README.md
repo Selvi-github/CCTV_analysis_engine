@@ -217,15 +217,17 @@ cameras:
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/cameras` | Add a camera and start its worker |
+| `POST` | `/cameras` | Add a camera (JSON / RTSP) and start its worker |
+| `POST` | `/cameras/upload` | Upload prerecorded video (`.mp4/.avi/.mov/.mkv`), validate & start worker |
 | `GET` | `/cameras` | List all configured cameras |
 | `GET` | `/cameras/{camera_id}` | Get camera configuration |
 | `DELETE` | `/cameras/{camera_id}` | Stop worker and remove camera |
 | `POST` | `/cameras/{camera_id}/restart` | Stop and restart a camera worker |
 | `GET` | `/cameras/{camera_id}/stream` | Live annotated MJPEG stream |
 | `GET` | `/events` | List events (`camera_id`, `event_type`, `start_time`, `end_time`, `limit`, `offset`) |
-| `GET` | `/events/stats` | Aggregate event counts by type |
+| `GET` | `/events/stats` | Aggregate event counts by type (supports filters) |
 | `GET` | `/events/export` | Download matching events as `events.json` |
+| `GET` | `/events/{event_id}` | Retrieve a single event record by ID |
 | `GET` | `/health` | Overall service health & camera summary |
 | `GET` | `/cameras/{camera_id}/health` | Individual camera status, FPS, last frame time, errors |
 
@@ -260,7 +262,7 @@ cameras:
 pytest -v
 ```
 
-All 24 automated tests cover polygon membership, overnight time windows, zone intrusion deduplication and re-entry, line-crossing IN/OUT direction & debouncing & parallel/touching edge cases, loitering dwell duration & exit reset, YAML/JSON config validation, YOLO empty-frame & label rendering, ByteTrack ID continuity & per-camera isolation & reset, 5–10s intrusion clip duration verification & early-stream/EOF `INCOMPLETE` status handling, SQLite event persistence + snapshots + JSON export, video file error handling, RTSP exponential-backoff reconnection & credential redaction, and FastAPI/dashboard endpoints.
+All 29 automated tests pass (`29 passed in 40.73s`), covering polygon membership, overnight time windows, zone intrusion deduplication and re-entry, line-crossing IN/OUT direction & debouncing & parallel/touching edge cases, loitering dwell duration & exit reset, YAML/JSON config validation, YOLO empty-frame & label rendering, ByteTrack ID continuity & per-camera isolation & reset, 5–10s intrusion clip duration verification & early-stream/EOF `INCOMPLETE` status & overlapping clips, UTC→IST (`Asia/Kolkata`) timezone roundtrip, SQLite event persistence + snapshots + JSON export, video file error handling, secure video upload validation, RTSP exponential-backoff reconnection & credential redaction, multi-camera worker isolation, and FastAPI/dashboard endpoints.
 
 ---
 
@@ -291,6 +293,17 @@ Measured on local hardware using `videos/sample_cctv.avi` (101 frames processed 
 
 > **Takeaway:** `Q=5` delivers the lowest steady-state latency (`681.1 ms`) and highest throughput (`7.56 FPS`) without excess queue-wait delay.
 
+### 3-Camera Concurrent CPU Benchmark (`configs/cameras.yaml`, 15.13s, `Q=5`)
+
+| Camera | Resolution | Source FPS | Processing FPS | Read | Processed | Dropped |
+|---|---|---|---|---|---|---|
+| `camera_01` | 768×576 | 10.0 | 0.46 FPS | 120 | 7 | 82 |
+| `camera_02` | 768×432 | 12.0 | 0.40 FPS | 153 | 6 | 116 |
+| `camera_03` | 768×432 | 12.0 | 0.40 FPS | 149 | 6 | 112 |
+
+- **Total CPU / Peak RSS:** `212.8%` avg CPU, `586.0 MB` peak RSS, `2 ZONE_INTRUSION` events generated.
+- **Bottleneck:** `YOLODetector._lock` serializes PyTorch CPU inference across the 3 worker threads on an ultrabook CPU (4 cores/8 threads), splitting total throughput across streams. GPU batched inference or ONNX Runtime/OpenVINO is required for multi-stream real-time FPS.
+
 ---
 
 - **Model Choice (`yolov8n.pt`):** Chosen for fast CPU-only inference (~6.2 MB weights) while supporting all mandatory COCO classes (`person`, `car`, `truck`, `motorcycle`, `bicycle`). Trade-off: lower recall on small/distant objects or night/IR footage compared to `yolov8s`/`yolov8m`.
@@ -301,9 +314,15 @@ Measured on local hardware using `videos/sample_cctv.avi` (101 frames processed 
 
 ## 13. Public Test Footage & Licenses
 
-- **Sample Video:** `videos/sample_cctv.avi` — OpenCV `vtest.avi` pedestrian CCTV sequence.
+- **Sample Video 1 (`camera_01`):** `videos/sample_cctv.avi` — OpenCV `vtest.avi` pedestrian CCTV sequence (`768×576`, 10 FPS).
   - **Source URL:** `https://raw.githubusercontent.com/opencv/opencv/master/samples/data/vtest.avi`
   - **License:** Apache 2.0 / OpenCV sample data license.
+- **Sample Video 2 (`camera_02`):** `videos/people_detection.mp4` — Intel IoT Devkit pedestrian corridor sequence (`768×432`, 12 FPS).
+  - **Source URL:** `https://raw.githubusercontent.com/intel-iot-devkit/sample-videos/master/people-detection.mp4`
+  - **License:** Intel Sample Videos (public GitHub repository `intel-iot-devkit/sample-videos`).
+- **Sample Video 3 (`camera_03`):** `videos/person_bicycle_car.mp4` — Intel IoT Devkit multi-class sequence (`768×432`, 12 FPS).
+  - **Source URL:** `https://raw.githubusercontent.com/intel-iot-devkit/sample-videos/master/person-bicycle-car-detection.mp4`
+  - **License:** Intel Sample Videos (public GitHub repository `intel-iot-devkit/sample-videos`).
 - **Written System Design Answers (Q1–Q5):** See [docs/system_design_answers.md](docs/system_design_answers.md).
 
 ---

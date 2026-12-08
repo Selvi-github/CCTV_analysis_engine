@@ -7,3 +7,4 @@ venv/
 .env
 *.db
 yolov8*.pt
+videos/uploads/

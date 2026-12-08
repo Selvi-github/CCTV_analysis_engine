@@ -1,11 +1,11 @@
 cameras:
   - camera_id: camera_01
-    name: Courtyard Walkway CCTV
+    name: Courtyard Walkway (Prerecorded)
     enabled: true
     source:
       type: file
       uri: videos/sample_cctv.avi
-      loop_file: false
+      loop_file: true
     confidence_threshold: 0.35
     frame_skip: 1
     rules:
@@ -20,7 +20,6 @@ cameras:
         min_confidence: 0.35
         target_classes: ["person"]
         cooldown_seconds: 10.0
-
       line_crossing:
         enabled: true
         name: walkway_line
@@ -29,7 +28,6 @@ cameras:
         min_confidence: 0.35
         target_classes: ["person", "car", "truck", "motorcycle", "bicycle"]
         cooldown_seconds: 2.0
-
       loitering:
         enabled: true
         name: courtyard_loiter_zone
@@ -39,5 +37,87 @@ cameras:
           - [550, 480]
           - [200, 480]
         duration_seconds: 5.0
+        min_confidence: 0.35
+        target_classes: ["person"]
+
+  - camera_id: camera_02
+    name: Lobby Corridor (Prerecorded)
+    enabled: true
+    source:
+      type: file
+      uri: videos/people_detection.mp4
+      loop_file: true
+    confidence_threshold: 0.35
+    frame_skip: 1
+    rules:
+      zone_intrusion:
+        enabled: true
+        name: corridor_zone
+        polygon:
+          - [180, 120]
+          - [580, 120]
+          - [580, 380]
+          - [180, 380]
+        min_confidence: 0.35
+        target_classes: ["person"]
+        cooldown_seconds: 10.0
+      line_crossing:
+        enabled: true
+        name: corridor_line
+        start_point: [384, 60]
+        end_point: [384, 400]
+        min_confidence: 0.35
+        target_classes: ["person"]
+        cooldown_seconds: 2.0
+      loitering:
+        enabled: true
+        name: corridor_loiter_zone
+        polygon:
+          - [180, 120]
+          - [580, 120]
+          - [580, 380]
+          - [180, 380]
+        duration_seconds: 6.0
+        min_confidence: 0.35
+        target_classes: ["person"]
+
+  - camera_id: camera_03
+    name: Perimeter Roadway (Prerecorded)
+    enabled: true
+    source:
+      type: file
+      uri: videos/person_bicycle_car.mp4
+      loop_file: true
+    confidence_threshold: 0.35
+    frame_skip: 1
+    rules:
+      zone_intrusion:
+        enabled: true
+        name: roadway_zone
+        polygon:
+          - [150, 140]
+          - [600, 140]
+          - [600, 390]
+          - [150, 390]
+        min_confidence: 0.35
+        target_classes: ["person", "car", "bicycle", "motorcycle", "truck"]
+        cooldown_seconds: 10.0
+      line_crossing:
+        enabled: true
+        name: perimeter_line
+        start_point: [384, 80]
+        end_point: [384, 410]
+        min_confidence: 0.35
+        target_classes: ["person", "car", "truck", "motorcycle", "bicycle"]
+        cooldown_seconds: 2.0
+      loitering:
+        enabled: true
+        name: roadway_loiter_zone
+        polygon:
+          - [150, 140]
+          - [600, 140]
+          - [600, 390]
+          - [150, 390]
+        duration_seconds: 6.0
         min_confidence: 0.35
         target_classes: ["person"]
