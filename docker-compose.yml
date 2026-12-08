@@ -13,7 +13,7 @@ services:
       - DATABASE_URL=sqlite:///./outputs/cctv_analytics.db
     volumes:
       - ./configs:/app/configs:ro
-      - ./videos:/app/videos:ro
+      - ./videos:/app/videos
       - ./outputs:/app/outputs
     restart: unless-stopped
 
